@@ -8,7 +8,7 @@ import {popText, coinBurst, shards, sparkles, updateFx, textSprite} from './fx.j
 import {Sound} from './audio.js';
 import {runCapture} from './capture.js';
 import {runMinigame} from './minigame.js';
-import {runGymBattle} from './battle.js';
+import {runGymBattle, runPvp} from './battle.js';
 import {Net, D, decide, barrier, RNG, rnd, rint, rpick, takeOverPending} from './net.js';
 import {setupLobby} from './lobby.js';
 import {VFX} from './vfx.js';
@@ -453,9 +453,30 @@ async function move(pl, steps){
   }
   st.moving = false;
 }
+// 같은 칸에서 만나면 배틀 신청: 이기면 상대 코인 5와 경험치 2
+const PVP_STAKE = 5;
+async function meet(pl){
+  const st = S(), others = st.players.filter(q => q !== pl && q.node === pl.node);
+  if (!others.length || pl.node === 0) return;
+  const k = await G.askSeat(pl.i, '배틀 신청!', `${others.map(q => `<b style="color:${q.c}">${q.name} ${q.mon}</b>`).join(', ')}와(과) 같은 칸이에요.<br>배틀해서 이기면 <b>상대 코인 ${PVP_STAKE}</b>와 경험치 +2!<br><small>지면 내 코인 ${PVP_STAKE}를 줘요. 잡은 포켓몬도 함께 싸워요.</small>`,
+    [...others.map(q => ({label:`${q.name}에게 신청`, main:true, note:`도감 ${q.dex.length}마리 · ${q.mon}`})), {label:'그냥 지나가기'}],
+    () => { const best = others.reduce((b, q) => q.stage + q.dex.length < b.stage + b.dex.length ? q : b, others[0]); return pl.stage + pl.dex.length >= best.stage + best.dex.length || Math.random() < .35 ? others.indexOf(best) : others.length; });
+  if (k >= others.length) return;
+  const tg = others[k];
+  const w = await runPvp(G, pl, tg);
+  G.camFocus = null;
+  const win = w === 0 ? pl : tg, lose = w === 0 ? tg : pl, t = Math.min(PVP_STAKE, lose.coins);
+  lose.coins -= t; win.coins += t;
+  G.gainExp(win, 2, '배틀'); G.gainExp(lose, 1, '배틀', true);
+  const wa = G.actors[win.i]; wa.play('glad', true); G.actors[lose.i].play('damage', true);
+  popText(`+${t}`, '#ffd21c', wa.wrap.position.clone().setY(wa.wrap.position.y + wa.height + .9), '#7a5200'); Sound.play('coins');
+  say(`${win.name} 승리! ${lose.name}에게서 코인 ${t}개를 받았어요.`); drawPlayers();
+  await wait(1500); await G.flushEvolve();
+}
 async function land(pl){
   const st = S(), a = G.actors[pl.i], k = KINDS[pl.node], head = a.wrap.position.clone().setY(TILE_Y + 1.9);
   settle(pl.node); faceCam(a);
+  await meet(pl);
   let dur = .8;
   const sl = st.slime[pl.node];
   if (sl && pl.i !== 3){ const owner4 = st.players[3], t = Math.min(sl, pl.coins); pl.coins -= t; owner4.coins += t; delete st.slime[pl.node]; drawSlime();
