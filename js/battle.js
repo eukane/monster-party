@@ -2,7 +2,7 @@
 // 매 라운드 내 폰에서 기술(타이밍 바늘) 또는 교체를 고르고 관장 포켓몬과 주고받는다.
 // 모든 난수는 공용 시드, 고르는 값만 decide()로 주고받아 모든 기기가 같은 결과를 본다.
 import * as THREE from 'three';
-import {MON, LINES, TYPE_COLOR, TYPE_MOVES, BATTLE, GYM, GYM_TEAM, STAGE_H, effectiveness} from './data.js';
+import {SIZE_FIX, MON, LINES, TYPE_COLOR, TYPE_MOVES, BATTLE, GYM, GYM_TEAM, STAGE_H, effectiveness} from './data.js';
 import {Actor, fetchMonSafe} from './pieces.js';
 import {makeBall} from './fx.js';
 import {Sound} from './audio.js';
@@ -26,19 +26,19 @@ function partnerFighter(pl){
   const line = LINES[pl.i], st = line.stages[pl.stage], mv = line.moves[pl.stage];
   return {n:st.n, f:st.f, t:[mv.t], moves:[{n:mv.n, t:mv.t, p:BATTLE.partner[pl.stage]}], hp:BATTLE.partnerHp[pl.stage], max:BATTLE.partnerHp[pl.stage], partner:true, h:STAGE_H[pl.stage]*1.05};
 }
-function dexFighter(d){ const m = MON[d.id], hp = BATTLE.monHp[d.r]; return {n:m.n, f:d.id, t:m.t, moves:monMoves(m.t, d.r), hp, max:hp, r:d.r, h:MON_H[d.r]}; }
+function dexFighter(d){ const m = MON[d.id], hp = BATTLE.monHp[d.r]; return {n:m.n, f:d.id, t:m.t, moves:monMoves(m.t, d.r), hp, max:hp, r:d.r, h:MON_H[d.r]*(SIZE_FIX[d.id] || 1)}; }
 function leaderTeam(node, badges){
   const team = GYM_TEAM[node], gt = GYM[node].type, out = [];
   const mk = (id, r) => { const m = MON[id], hp = (r === 'legend' ? 140 : r === 'rare' ? 100 : 72) + badges*8;
     const mv = monMoves(m.t, r); if (!mv.some(x => x.t === gt)) mv.unshift({n:TYPE_MOVES[gt][r === 'common' ? 0 : 1], t:gt, p:r === 'common' ? BATTLE.weak : BATTLE.strong});
-    return {n:m.n, f:id, t:m.t, moves:mv, hp, max:hp, r, h:MON_H[r]}; };
+    return {n:m.n, f:id, t:m.t, moves:mv, hp, max:hp, r, h:MON_H[r]*(SIZE_FIX[id] || 1)}; };
   out.push(mk(team.lead[rint(team.lead.length)], badges >= 2 ? 'rare' : 'common'));
   if (badges >= 2) out.push(mk(team.ace, badges >= 4 && LEG.includes(team.ace) ? 'legend' : 'rare'));
   return out;
 }
 
 /* ---------- 화면 글자 ---------- */
-function drawSide(pre, f){
+export function drawSide(pre, f){
   $(pre + 'Name').textContent = f.n; $(pre + 'Types').innerHTML = chips(f.t);
   const p = Math.max(0, f.hp/f.max), bar = $(pre + 'Fill');
   bar.style.width = (p*100) + '%'; bar.style.background = p > .5 ? 'linear-gradient(#5fe08a,#2fb85d)' : p > .2 ? 'linear-gradient(#ffd85a,#e8ad12)' : 'linear-gradient(#ff7676,#e03b3b)';
@@ -46,12 +46,12 @@ function drawSide(pre, f){
 }
 const drawParty = (party, cur) => { $('btParty').innerHTML = party.map((f, j) => `<span class="pt${j === cur ? ' on' : ''}${f.hp <= 0 ? ' down' : ''}">${f.n}</span>`).join(''); };
 const drawFoeBalls = team => { $('btFoeBalls').innerHTML = team.map(f => `<i class="${f.hp <= 0 ? 'down' : ''}"></i>`).join(''); };
-function popAt(cam, p, text, cls){
+export function popAt(cam, p, text, cls){
   const v = p.clone().project(cam), el = document.createElement('div'); el.className = 'dmgPop ' + (cls || ''); el.textContent = text;
   el.style.left = ((v.x*.5 + .5)*innerWidth) + 'px'; el.style.top = ((-v.y*.5 + .5)*innerHeight) + 'px'; document.body.appendChild(el); setTimeout(() => el.remove(), 950);
 }
-function effTag(mult){ if (mult === 1) return; const el = document.createElement('div'); el.className = 'effTag' + (mult < 2 ? ' weak' : ''); el.textContent = mult === 0 ? '효과가 없다…' : mult >= 2 ? '효과가 굉장했다!' : '효과가 별로인 듯하다…'; document.body.appendChild(el); setTimeout(() => el.remove(), 1250); }
-function hideCmd(){ for (const id of ['btActs','btPick','btGauge']) $(id).hidden = true; }
+export function effTag(mult){ if (mult === 1) return; const el = document.createElement('div'); el.className = 'effTag' + (mult < 2 ? ' weak' : ''); el.textContent = mult === 0 ? '효과가 없다…' : mult >= 2 ? '효과가 굉장했다!' : '효과가 별로인 듯하다…'; document.body.appendChild(el); setTimeout(() => el.remove(), 1250); }
+export function hideCmd(){ for (const id of ['btActs','btPick','btGauge']) $(id).hidden = true; }
 
 export async function runGymBattle(G, pl, node){
   const gym = GYM[node], foeTeam = leaderTeam(node, pl.badges);
@@ -272,7 +272,7 @@ function pickMon(party, opts, foe, mine, cancel, who){
     box.querySelectorAll('button').forEach(b => b.onclick = () => { Sound.play('select'); hideCmd(); const j = +b.dataset.j; res(j < 0 ? null : j); });
   });
 }
-function gauge(pl){
+export function gauge(pl){
   return new Promise(res => {
     const g = $('btGauge'), nd = $('btNeedle'); g.hidden = false; g.style.setProperty('--c', pl.c);
     let t = 0, last = performance.now(), live = true;

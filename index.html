@@ -140,6 +140,10 @@ body.inBattle #hudTop,body.inBattle .legend,body.inBattle #ctrl{display:none!imp
 #btGauge{display:grid;gap:8px;justify-items:center;background:rgba(255,255,255,.95);border:3px solid #1b1f2e;border-radius:16px;padding:10px}
 #btNeedle{position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;background:var(--c,#1b1f2e);border-radius:3px;box-shadow:0 0 0 2px #fff}
 #btGLabel{font:18px Jua,sans-serif;min-height:22px;color:#1b1f2e}#btStop{width:100%}
+#btJoin{background:rgba(255,255,255,.96);border:3px solid #1b1f2e;border-radius:16px;padding:10px;color:#1b1f2e;display:grid;gap:8px}
+#btJoin p{margin:0;font-size:14px;text-align:center}#btJoinBtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#btJoinBar{height:100%;width:100%;background:#ffcb05;transition:width .1s linear}
+.btPlate.me.noHp .hp{display:none}
 .dmgPop{position:fixed;z-index:6;font:34px Jua,sans-serif;color:#fff;-webkit-text-stroke:2px #1b1f2e;text-shadow:0 3px 0 #1b1f2e;pointer-events:none;transform:translate(-50%,-50%);animation:dmg .9s ease-out forwards}
 .dmgPop.big{font-size:46px;color:#ffe45c}.dmgPop.weak{color:#c9d2e6;font-size:28px}
 @keyframes dmg{0%{transform:translate(-50%,-30%) scale(.4);opacity:0}15%{transform:translate(-50%,-60%) scale(1.25);opacity:1}30%{transform:translate(-50%,-70%) scale(1)}100%{transform:translate(-50%,-140%) scale(1);opacity:0}}
@@ -269,6 +273,7 @@ body.inBattle #hudTop,body.inBattle .legend,body.inBattle #ctrl{display:none!imp
     <div class="btCmd">
       <div class="btGrid" id="btActs" hidden></div>
       <div class="btGrid" id="btPick" hidden></div>
+      <div id="btJoin" hidden><p>코인 5를 내고 끼어들 수 있어요. 먼저 던진 사람이 놓치면 차례로 던져요.</p><div id="btJoinBtns"></div><div class="capTrack"><div id="btJoinBar"></div></div><button class="btn main" id="btJoinGo">먼저 던지기</button></div>
       <div id="btGauge" hidden><div class="gTrack"><div class="gGood"></div><div class="gGreat"></div><div id="btNeedle"></div></div><b id="btGLabel"></b><button class="btn main" id="btStop">멈추기!</button></div>
     </div>
   </div>

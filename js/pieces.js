@@ -25,7 +25,9 @@ function outlineMat(thick){
 export class Actor {
   constructor(gltf, height, ringColor){
     const model = skClone(gltf.scene);
-    const box = new THREE.Box3().setFromObject(model), h = isFinite(box.max.y - box.min.y) && box.max.y > box.min.y ? box.max.y - box.min.y : 1, s = height / h;
+    const box = new THREE.Box3().setFromObject(model), h = isFinite(box.max.y - box.min.y) && box.max.y > box.min.y ? box.max.y - box.min.y : 1;
+    // 옆으로 넓은 포켓몬(꼬마돌 등)이 키 기준으로 너무 커지지 않게
+    const wide = isFinite(box.max.x - box.min.x) ? Math.max(box.max.x - box.min.x, box.max.z - box.min.z) : 0, s = height / Math.max(h, wide*.4);
     const extra = [];
     model.traverse(o => {
       if (!o.isMesh) return;

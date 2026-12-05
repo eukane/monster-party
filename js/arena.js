@@ -6,7 +6,7 @@ import {VFX} from './vfx.js';
 const THEME = {
   풀:{sky:['#bfe8ff','#e9f9e0'], ground:'#6fb84a', field:'#8fcf63', line:'#ffffff', wall:'#4f8f3a', accent:'#4fae2f', fog:'#d6f0d0', sun:'#fff2d6', hemi:['#f4fbff','#5d8a45'], amb:{c0:'#f4ffd0', c1:'#9be06a', rise:.25}},
   물:{sky:['#8fd6ff','#e6f7ff'], ground:'#e9dcb6', field:'#dff0fb', line:'#2f80dd', wall:'#2f80dd', accent:'#2f80dd', fog:'#cfeeff', sun:'#ffffff', hemi:['#ffffff','#7ab0d8'], amb:{c0:'#ffffff', c1:'#9fd8ff', rise:.5}},
-  페어리:{sky:['#ffd1ea','#fff4fa'], ground:'#ffe0ef', field:'#fff0f7', line:'#e77fca', wall:'#f2a7d4', accent:'#e77fca', fog:'#ffe6f3', sun:'#fff0f8', hemi:['#ffffff','#d998bd'], amb:{c0:'#ffffff', c1:'#ff9ad5', rise:.3}},
+  페어리:{sky:['#ff9fd0','#ffe3f2'], ground:'#f5b8d6', field:'#fde3ef', line:'#d0549f', wall:'#e98cc0', accent:'#c2408c', fog:'#ffd6ea', sun:'#fff0f8', hemi:['#ffffff','#d998bd'], amb:{c0:'#ffffff', c1:'#ff9ad5', rise:.3}},
   전기:{sky:['#1e2440','#3a4470'], ground:'#2c3146', field:'#3a3f58', line:'#ffd21c', wall:'#22263a', accent:'#e8b800', fog:'#2a3050', sun:'#e8ecff', hemi:['#bcc6ff','#2a2a3a'], amb:{c0:'#fff7b0', c1:'#ffd21c', rise:.2}},
   에스퍼:{sky:['#1b1238','#4a2a6e'], ground:'#2a1d47', field:'#3a2a5c', line:'#ff8ccf', wall:'#2a1d47', accent:'#e64a70', fog:'#2a1b44', sun:'#f0d8ff', hemi:['#d8c0ff','#2a1d3a'], amb:{c0:'#ffd6f0', c1:'#c78bff', rise:.15}},
   불꽃:{sky:['#2a0f0a','#7a2b14'], ground:'#3a2620', field:'#5a3a2e', line:'#ffb36b', wall:'#2e1a14', accent:'#ee6a1f', fog:'#4a1e12', sun:'#ffd2a0', hemi:['#ffc9a0','#3a1a10'], amb:{c0:'#fff0a0', c1:'#ff4a12', rise:1.1}},
@@ -32,14 +32,15 @@ function fieldTex(t, type){
   for (const y of [H*.2, H*.8]){ g.strokeStyle = t.line; g.lineWidth = 6; g.beginPath(); g.arc(W/2, y, 60, 0, 7); g.stroke(); }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; return tex;
 }
-function skyDome(t){
+function shade(c, d){ const x = new THREE.Color(c), h = {}; x.getHSL(h); x.setHSL(h.h, h.s, Math.min(1, Math.max(0, h.l + d))); return '#' + x.getHexString(); }
+export function skyDome(t){
   const m = new THREE.ShaderMaterial({side:THREE.BackSide, depthWrite:false, uniforms:{a:{value:new THREE.Color(t.sky[0])}, b:{value:new THREE.Color(t.sky[1])}},
     vertexShader:'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader:'uniform vec3 a; uniform vec3 b; varying vec3 vP; void main(){ float k = smoothstep(-.1,.6,vP.y); gl_FragColor = vec4(mix(b,a,k),1.); }'});
   return new THREE.Mesh(new THREE.SphereGeometry(90, 32, 16), m);
 }
 // 흐르는 물/용암 바닥
-function flowPlane(w, h, c1, c2, emissive){
+export function flowPlane(w, h, c1, c2, emissive){
   const m = new THREE.ShaderMaterial({transparent:!emissive, uniforms:{t:{value:0}, c1:{value:new THREE.Color(c1)}, c2:{value:new THREE.Color(c2)}},
     vertexShader:'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader:`uniform float t; uniform vec3 c1; uniform vec3 c2; varying vec2 vU;
@@ -57,8 +58,12 @@ export function getArena(type){ return cache[type] ||= buildArena(type); }
 
 function buildArena(type){
   const t = THEME[type] || THEME['풀'];
-  const sc = new THREE.Scene(); sc.add(skyDome(t)); sc.fog = new THREE.Fog(t.fog, 26, 70);
-  sc.add(new THREE.HemisphereLight(t.hemi[0], t.hemi[1], 1.05));
+  const sc = new THREE.Scene(); sc.add(skyDome(t)); sc.fog = new THREE.Fog(t.fog, 34, 90);
+  const dark = new THREE.Color(t.sky[0]).getHSL({}).l < .3;
+  sc.add(new THREE.HemisphereLight(t.hemi[0], t.hemi[1], dark ? 1.45 : 1.05));
+  // 뒤에서 비추는 테두리 빛: 어두운 경기장에서도 포켓몬 윤곽이 살게
+  const rim = new THREE.DirectionalLight(t.accent, dark ? 1.6 : .8); rim.position.set(-3, 5, -12); sc.add(rim);
+  const rim2 = new THREE.DirectionalLight(t.accent, dark ? 1.2 : .5); rim2.position.set(3, 4, 12); sc.add(rim2);
   const sun = new THREE.DirectionalLight(t.sun, 2.1); sun.position.set(5, 12, 7); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, {left:-10, right:10, top:10, bottom:-10, near:1, far:40}); sun.shadow.bias = -.0004; sc.add(sun);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 64), new THREE.MeshLambertMaterial({color:t.ground})); ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; sc.add(ground);
@@ -67,14 +72,18 @@ function buildArena(type){
   const field = new THREE.Mesh(new THREE.PlaneGeometry(8, 12), new THREE.MeshLambertMaterial({map:fieldTex(t, type)})); field.rotation.x = -Math.PI/2; field.position.y = .16; field.receiveShadow = true; sc.add(field);
   const upd = [];
   const place = (name, x, z, s = 1, ry = 0, y = 0) => { const p = prop(name); p.position.set(x, y, z); p.scale.setScalar(s); p.rotation.y = ry; sc.add(p); return p; };
-  // 관중석: 뒤쪽과 양옆을 감싸는 계단
-  const seatA = toon(t.wall), seatB = toon(t.accent), stair = new THREE.Group();
-  for (let row = 0; row < 4; row++){ const R = 11 + row*1.3, n = 30 + row*4;
-    for (let k = 0; k < n; k++){ const a0 = -Math.PI*.95 + k/n*Math.PI*1.9, len = R*Math.PI*1.9/n*.94;
-      if (Math.abs(a0 - Math.PI/2) < .42) continue; // 카메라 쪽은 비움
-      const b = new THREE.Mesh(new THREE.BoxGeometry(len, .55 + row*.55, 1.2), (k + row) % 5 ? seatA : seatB);
-      b.position.set(Math.cos(a0)*R, (.55 + row*.55)/2, Math.sin(a0)*R); b.rotation.y = -a0 + Math.PI/2; b.castShadow = row < 1; b.receiveShadow = true; stair.add(b); } }
-  sc.add(stair);
+  // 관중석: 이어진 곡면 계단(카메라 쪽은 비움) + 뒷벽 + 줄마다 색 띠
+  const ARC = Math.PI*1.16, ST = Math.PI - ARC/2; // 뒤쪽(-z)을 가운데로 반원보다 조금 넓게
+  for (let row = 0; row < 5; row++){
+    const R = 10.5 + row*1.25, H = .5 + row*.55, col = row % 2 ? t.wall : shade(t.wall, .12), m = toon(col, {side:THREE.DoubleSide});
+    const front = new THREE.Mesh(new THREE.CylinderGeometry(R - .62, R - .62, H, 72, 1, true, ST, ARC), m); front.position.y = H/2; front.receiveShadow = true; sc.add(front);
+    const top = new THREE.Mesh(new THREE.RingGeometry(R - .62, R + .63, 72, 1, Math.PI/2 - ARC/2, ARC), m); top.rotation.x = -Math.PI/2; top.position.y = H; top.receiveShadow = true; sc.add(top);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(R - .6, R - .6, .1, 72, 1, true, ST, ARC), toon(t.accent, {side:THREE.DoubleSide})); band.position.y = H - .05; sc.add(band);
+  }
+  const back = new THREE.Mesh(new THREE.CylinderGeometry(17.4, 17.4, 4.6, 72, 1, true, ST, ARC), toon(shade(t.wall, -.08), {side:THREE.DoubleSide})); back.position.y = 2.3; sc.add(back);
+  // 뒷벽 위 삼각 깃발 줄
+  for (let k = 0; k < 40; k++){ const a = ST + (k + .5)/40*ARC, R = 17.2, f = new THREE.Mesh(new THREE.ConeGeometry(.22, .5, 3), toon(k % 3 ? t.accent : '#ffffff'));
+    f.position.set(Math.sin(a)*R, 4.4, Math.cos(a)*R); f.rotation.x = Math.PI; sc.add(f); }
   // 깃발과 조명탑
   for (const [x, z] of [[-6, -7.5], [6, -7.5], [-7.5, 0], [7.5, 0]]){
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(.08, .1, 5.2, 10), toon('#d9dde8')); pole.position.set(x, 2.6, z); pole.castShadow = true; sc.add(pole);
@@ -151,6 +160,48 @@ const THEMES = {
     upd.push((dt, time) => { ring.rotation.z += dt*.15; ring.material.opacity = .35 + Math.sin(time*2)*.15; });
   }
 };
+
+/* ---------- 야생 풀숲 (포획 장면) ---------- */
+const WILD = [
+  {name:'초원', sky:['#9fd8ff','#eaf8ff'], ground:'#7cc653', ground2:'#5fae3e', fog:'#d4eef7', sun:'#fff2d6', hemi:['#f4fbff','#5d8a45'], trees:['tree_oak','tree_default','tree_detailed','tree_fat'], deco:['flower_redA','flower_yellowA','flower_purpleA','mushroom_redGroup'], amb:{c0:'#fffbd0', c1:'#d6f5a0', rise:.15}},
+  {name:'해안', sky:['#7fd0ff','#f0fbff'], ground:'#ecd9a0', ground2:'#d9c07a', fog:'#d8f2ff', sun:'#ffffff', hemi:['#ffffff','#b9a77a'], trees:['tree_palmTall','tree_palmBend','tree_palmDetailedTall','tree_palmShort'], deco:['rock_smallA','plant_bush','lily_small','grass'], amb:{c0:'#ffffff', c1:'#bfe8ff', rise:.3}, sea:true},
+  {name:'도시', sky:['#a8c8e8','#eef4fa'], ground:'#8fbf6a', ground2:'#b8bccb', fog:'#dfe8f0', sun:'#fff6e8', hemi:['#f4f8ff','#7a8a6a'], trees:['tree_cone','tree_default','t_tree-high-round'], deco:['t_lantern','fence_simple','flower_yellowA','plant_bushDetailed'], amb:{c0:'#ffffff', c1:'#d8e4f0', rise:.12}},
+  {name:'화산', sky:['#3a1810','#a04a22'], ground:'#6a4636', ground2:'#4a2e24', fog:'#5a2a18', sun:'#ffd2a0', hemi:['#ffc9a0','#3a1a10'], trees:['rock_tallA','rock_tallE','rock_tallG','rock_largeC'], deco:['rock_smallA','rock_smallC','campfire_stones','stump_round'], amb:{c0:'#fff0a0', c1:'#ff4a12', rise:1}, lava:true},
+  {name:'용의 계곡', sky:['#241a46','#6a4fb0'], ground:'#7d6bb5', ground2:'#5a4a94', fog:'#3a2f66', sun:'#e6dcff', hemi:['#d8ccff','#2a2040'], trees:['statue_obelisk','rock_tallE','tree_pineTallA_detailed','stone_tallB'], deco:['rock_smallA','mushroom_tanGroup','statue_head','flower_purpleA'], amb:{c0:'#e6dcff', c1:'#8f6bff', rise:.35}}
+];
+const wildCache = {};
+export function getWild(zone){ return wildCache[zone] ||= buildWild(WILD[zone] || WILD[0]); }
+export function groundTex(a, b){
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.fillStyle = a; g.fillRect(0, 0, 512, 512);
+  for (let k = 0; k < 900; k++){ g.globalAlpha = Math.random()*.35; g.fillStyle = Math.random() < .5 ? b : '#ffffff'; const r = 2 + Math.random()*14; g.beginPath(); g.ellipse(Math.random()*512, Math.random()*512, r, r*.6, Math.random()*3, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function buildWild(w){
+  const sc = new THREE.Scene(); sc.add(skyDome({sky:w.sky})); sc.fog = new THREE.Fog(w.fog, 22, 60);
+  const dark = new THREE.Color(w.sky[0]).getHSL({}).l < .3;
+  sc.add(new THREE.HemisphereLight(w.hemi[0], w.hemi[1], dark ? 1.4 : 1.05));
+  const sun = new THREE.DirectionalLight(w.sun, 2.1); sun.position.set(5, 12, 7); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, {left:-10, right:10, top:10, bottom:-10, near:1, far:40}); sun.shadow.bias = -.0004; sc.add(sun);
+  const rim = new THREE.DirectionalLight(w.hemi[0], dark ? 1.2 : .6); rim.position.set(-3, 5, -12); sc.add(rim);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 64), new THREE.MeshLambertMaterial({map:groundTex(w.ground, w.ground2)})); ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; sc.add(ground);
+  const upd = [];
+  const place = (name, x, z, s = 1, ry = 0, y = 0) => { const p = prop(name); p.position.set(x, y, z); p.scale.setScalar(s); p.rotation.y = ry; sc.add(p); return p; };
+  // 둘이 서는 빈터는 비우고, 둘레에 나무·풀·꾸밈
+  const clear = (x, z) => Math.hypot(x*.9, z*.55) < 4.2 || (x > -1 && z > 3);
+  let n = 0;
+  for (let k = 0; k < 400 && n < 28; k++){ const a = Math.random()*Math.PI*2, r = 9 + Math.random()*12, x = Math.cos(a)*r, z = Math.sin(a)*r; if (z > 6 && Math.abs(x) < 7) continue; place(w.trees[n % w.trees.length], x, z, 2.6 + Math.random()*1.4, Math.random()*6); n++; }
+  for (let k = 0; k < 160; k++){ const x = (Math.random() - .5)*22, z = (Math.random() - .5)*20; if (clear(x, z)) continue; place(k % 3 ? 'grass_large' : w.deco[k % w.deco.length], x, z, 1.4 + Math.random()*1.2, Math.random()*6); }
+  for (let k = 0; k < 6; k++){ const a = -Math.PI*.15 - k/5*Math.PI*.7, r = 4.6 + Math.random(); place('plant_bushLarge', Math.cos(a)*r, Math.sin(a)*r - 1.4, 1.8 + Math.random()*.6, Math.random()*6); }
+  if (w.sea){ const sea = flowPlane(80, 30, '#2a7fd8', '#8fe0ff', false); sea.position.set(0, .03, -26); sc.add(sea); upd.push((dt, time) => sea.material.uniforms.t.value = time); }
+  if (w.lava){ for (const [x, z] of [[-8, -6], [7, -8]]){ const l = flowPlane(6, 4, '#7a1500', '#ffb300', true); l.position.set(x, .05, z); sc.add(l); upd.push((dt, time) => l.material.uniforms.t.value = time*.5); } }
+  // 야생 포켓몬이 숨어 있는 풀숲
+  const bush = new THREE.Group(); for (let k = 0; k < 5; k++){ const b = prop(k % 2 ? 'grass_large' : 'plant_bushLarge'); b.position.set((k - 2)*.45, 0, (k % 2)*.3); b.scale.setScalar(k % 2 ? 2.6 : 2); b.rotation.y = k; bush.add(b); }
+  bush.position.copy(FOE).add(new THREE.Vector3(0, 0, -.6)); sc.add(bush);
+  const cam = new THREE.PerspectiveCamera(45, 1, .1, 200), fx = new VFX(sc, cam);
+  let ambT = 0;
+  upd.push(dt => { ambT += dt; if (ambT > .09){ ambT = 0; fx.emit({at:new THREE.Vector3((Math.random() - .5)*20, Math.random()*3, (Math.random() - .5)*20), v:new THREE.Vector3((Math.random() - .5)*.3, w.amb.rise, (Math.random() - .5)*.3), n:1, life:3.5, c0:w.amb.c0, c1:w.amb.c1, s0:.08, s1:.03, drag:.1}); } });
+  return {sc, cam, fx, upd, bush, theme:w};
+}
 
 /* ---------- 경기장 카메라 ---------- */
 export class ArenaCam {

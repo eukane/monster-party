@@ -594,6 +594,7 @@ G.begin = async snap => {
   { const g = camGoal(); look.copy(g.at); cam.position.copy(g.pos); }
   $('title').classList.add('off'); setTimeout(() => $('title').style.display = 'none', 600);
   Sound.music('bgm_board');
+  if (QS.get('mgnow')){ if (QS.get('mgnow') === 'tug') S().bossNext = 1; await runMinigame(G); } // 시험용
   for (;;){
     if (token !== loopToken) return;
     takeSnap();

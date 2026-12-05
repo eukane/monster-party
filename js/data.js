@@ -83,6 +83,8 @@ export const POOLS = [
 ];
 export const LEGENDS = ['articuno','zapdos','moltres','mewtwo','xerneas','yveltal','zygarde_50'];
 export const MAXTURN = 15;
+// 기본 자세와 대기 동작의 키 차이가 큰 모델 보정(대기 때 몸을 웅크리는 미뇽 등)
+export const SIZE_FIX = {dratini:1.7};
 
 export const TYPE_COLOR = {노말:'#a8a77a',불꽃:'#ee8130',물:'#6390f0',풀:'#7ac74c',전기:'#e0b800',얼음:'#76cfd0',격투:'#c22e28',독:'#a33ea1',땅:'#c9a650',비행:'#8f7fe0',에스퍼:'#f95587',벌레:'#a6b91a',바위:'#b6a136',고스트:'#735797',드래곤:'#6f35fc',악:'#705746',강철:'#8f8fae',페어리:'#d685ad'};
 

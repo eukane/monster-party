@@ -5,43 +5,18 @@ import {Actor, fetchMonSafe} from './pieces.js';
 import {Sound} from './audio.js';
 import {sparkles} from './fx.js';
 import {Net, D, decide, barrier, rnd, rint} from './net.js';
+import {getVenue, SPOTS, PAL} from './venues.js';
 
 const $ = id => document.getElementById(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const REWARD = [10, 5, 2, 0], XP = [3, 2, 1, 0];
-const SPOTS = [[-2.1,.55],[-.72,1.15],[.72,1.15],[2.1,.55]];
-const PAL = ['#ff6a3d','#2f8cff','#22a85a','#9b6bff'];
-let built = null;
+const SHK = new THREE.Vector3();
 // 실시간 입력: 내 기기에서 눌린 것만 계산해 보내고, 남의 입력은 받아서 같은 처리기로 적용
 const MP = {h:null};
 Net.on('mp', (m, from) => {
   if (Net.mode === 'host' && from) Net.broadcast(m, from.cid);
   MP.h && MP.h(m.s, m.v);
 });
-
-/* ---------- 무대 ---------- */
-function build(){
-  const sc = new THREE.Scene();
-  sc.background = new THREE.Color('#9fd8fb'); sc.fog = new THREE.Fog('#bfe6fb', 20, 46);
-  sc.add(new THREE.HemisphereLight('#f6fbff', '#7a9a62', 1.0));
-  const sun = new THREE.DirectionalLight('#fff0d4', 2.0); sun.position.set(6, 12, 8); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, {left:-9, right:9, top:9, bottom:-9, near:1, far:40}); sc.add(sun);
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(34, 48), new THREE.MeshLambertMaterial({color:'#8ccf5c'})); ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; sc.add(ground);
-  const stage = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.8, .4, 48), toon('#fbf6e8')); stage.position.y = .2; stage.receiveShadow = true; stage.castShadow = true; sc.add(stage);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(5.7, .09, 8, 64), toon('#ffcb05')); ring.rotation.x = Math.PI/2; ring.position.y = .41; sc.add(ring);
-  const place = (name, x, z, s, ry = 0) => { const p = prop(name); p.position.set(x, 0, z); p.scale.setScalar(s); p.rotation.y = ry; sc.add(p); return p; };
-  [[-7,-6],[-4,-8],[0,-9],[4,-8.5],[7.5,-6],[9,-2],[-9,-2],[-8.5,3],[8.5,3]].forEach(([x, z], k) => place(['tree_oak','tree_default','tree_detailed','tree_fat'][k%4], x, z, 2.6 + (k%3)*.3, k));
-  [[-6.1,-2.4],[6.1,-2.4]].forEach(([x, z]) => place('t_lantern', x, z, 1.6));
-  [[-2.8,-4.2],[2.8,-4.2]].forEach(([x, z], k) => place(k ? 't_banner-green' : 't_banner-red', x, z, 2.2, Math.PI/2));
-  const flowers = ['flower_redA','flower_yellowA','flower_purpleA']; for (let k = 0; k < 44; k++){ const a = k*2.4, r = 6.6 + (k%5)*.7; place(flowers[k%3], Math.cos(a)*r, Math.sin(a)*r, 1.6, a); }
-  const cam = new THREE.PerspectiveCamera(40, 1, .1, 140);
-  const pads = PAL.map((c, k) => { const pad = new THREE.Mesh(new THREE.CylinderGeometry(.62, .62, .06, 32), toon(c)); pad.position.set(SPOTS[k][0], .43, SPOTS[k][1]); pad.receiveShadow = true; sc.add(pad); return pad; });
-  const podium = new THREE.Group();
-  const pd = new THREE.Mesh(new THREE.CylinderGeometry(.85, .95, 1.0, 24), toon('#e9e2ff')); pd.position.y = .7; pd.castShadow = true; podium.add(pd);
-  const st = new THREE.Mesh(new THREE.TorusGeometry(.9, .06, 8, 40), toon('#ffcb05')); st.rotation.x = Math.PI/2; st.position.y = 1.2; podium.add(st);
-  podium.position.set(0, 0, -1.1); sc.add(podium);
-  return {sc, cam, pads, podium, extra:new THREE.Group()};
-}
 
 /* ---------- 게임 목록 ---------- */
 const GAMES = {
@@ -52,15 +27,14 @@ const GAMES = {
 };
 
 export async function runMinigame(G){
-  if (!built) built = build();
-  const {sc, cam, pads, podium} = built, st = G.state;
+  const st = G.state;
   const key = st.bossNext != null ? 'tug' : pickGame(st);
+  const V = getVenue(key), {sc, cam} = V;
   const game = GAMES[key]; st.lastGame = key;
   const boss = game.boss ? st.bossNext : null; st.bossNext = null;
   $('wipe').classList.add('on'); Sound.play('banner'); await wait(450);
   let ref = null;
-  if (game.ref){ ref = new Actor(await fetchMonSafe('machop'), 1.7); ref.wrap.position.set(0, 1.2, -1.1); sc.add(ref.wrap); }
-  podium.visible = !!game.ref; pads.forEach(p => p.visible = key === 'signal' || key === 'timer');
+  if (game.ref){ ref = new Actor(await fetchMonSafe('machop'), 1.7); const top = new THREE.Box3().setFromObject(V.podium).max.y; ref.wrap.position.set(0, top, -1.1); ref.faceTo(new THREE.Vector3(0, top, 6)); sc.add(ref.wrap); }
   const saved = G.actors.map(a => ({p:a.wrap.position.clone(), r:a.wrap.rotation.y, parent:a.wrap.parent}));
   G.actors.forEach((a, k) => { sc.add(a.wrap); a.wrap.position.set(SPOTS[k][0], .46, SPOTS[k][1]); a.wrap.rotation.y = -SPOTS[k][0]*.08; a.play('idle'); if (a.ring) a.ring.visible = false; });
   const view = {at:new THREE.Vector3(0, 1, -.2), w:6.2, y:.3};
@@ -70,7 +44,7 @@ export async function runMinigame(G){
   resize(); addEventListener('resize', resize);
   const ticks = [];
   G.inMini = true;
-  G.miniRender = (dt, time) => { for (const a of G.actors) a.update(dt); if (ref) ref.update(dt); for (const f of ticks) f(dt, time); renderer.render(sc, cam); };
+  G.miniRender = (dt, time) => { for (const a of G.actors) a.update(dt); if (ref) ref.update(dt); for (const f of ticks) f(dt, time); for (const f of V.upd) f(dt, time, V.fx); V.fx.update(dt); const sh = V.fx.shakeOffset(dt, SHK); cam.position.add(sh); renderer.render(sc, cam); cam.position.sub(sh); };
   Sound.music('bgm_mini', .6);
   $('ctrl').hidden = true; $('hudTop').classList.add('dim'); $('hudBot').classList.add('dim');
   await wait(300); $('wipe').classList.remove('on');
@@ -105,7 +79,7 @@ export async function runMinigame(G){
   addEventListener('keydown', onKey);
   const center = $('miniCenter');
   const t0 = performance.now();
-  const ctx = {G, sc, cam, view, resize, ref, btns, ticks, boss,
+  const ctx = {G, sc, cam, view, resize, ref, btns, ticks, boss, fx:V.fx, V,
     show:(txt, cls) => { center.textContent = txt; center.className = 'mc' + (txt ? ' on ' : ' ') + (cls || ''); },
     onPress:fn => handler = fn,
     label:(i, t) => btns[i].querySelector('small').textContent = t,
@@ -182,13 +156,15 @@ async function playSignal(c){
   c.onPress((i, v) => {
     const r = res[i]; if (r.out || r.t != null) return;
     if (v === undefined){ if (phase === 'wait') v = {fs:1}; else if (phase === 'go') v = {t:performance.now() - signalAt}; else return; }
-    if (v.fs){ r.out = true; btns[i].classList.add('out'); c.label(i, '실격! 먼저 눌렀어요'); G.actors[i].play('damage', true); Sound.play('falsestart'); return v; }
-    r.t = v.t; btns[i].classList.add('hit'); c.label(i, `${(r.t/1000).toFixed(3)}초`); G.actors[i].play('attack', true); Sound.play('select', {rate:1.2}); return v;
+    if (v.fs){ r.out = true; btns[i].classList.add('out'); c.label(i, '실격! 먼저 눌렀어요'); G.actors[i].play('damage', true); Sound.play('falsestart'); const p = G.actors[i].wrap.position; c.fx.emit({at:p.clone().setY(1), n:16, spread:1.2, life:.9, smoke:true, c0:'#6a6a7a', c1:'#2a2a33', s0:.4, s1:1, a:.6}); c.fx.shakeIt(.12, .25); return v; }
+    r.t = v.t; btns[i].classList.add('hit'); c.label(i, `${(r.t/1000).toFixed(3)}초`); G.actors[i].play('attack', true); Sound.play('select', {rate:1.2}); { const p = G.actors[i].wrap.position.clone().setY(1.2); c.fx.ring(p, PAL[i], {r1:1.4, dur:.35}); c.fx.emit({at:p, n:14, spread:3, life:.35, c0:'#ffffff', c1:PAL[i], s0:.25, s1:.03}); } return v;
   });
   const fakes = rint(3), total = 2600 + rnd()*3200;
   const fakeTimes = Array.from({length:fakes}, () => 700 + rnd()*(total - 1200)).sort((a, b) => a - b);
   c.show('준비…'); Sound.duck(true); await wait(1300); c.show('');
   const t0 = performance.now();
+  // 긴장감: 천천히 다가가는 카메라
+  const w0 = c.view.w; const push = dt => { if (phase === 'wait'){ c.view.w = Math.max(w0*.8, c.view.w - dt*.12); c.resize(); } }; c.ticks.push(push);
   // CPU: 대부분 0.26~0.5초, 가끔 가짜에 속음
   for (const i of [0,1,2,3]) if (c.cpu(i)){
     if (fakes && Math.random() < .12) setTimeout(() => { if (phase === 'wait') c.press(i); }, fakeTimes[0] + 80);
@@ -203,10 +179,11 @@ async function playSignal(c){
   phase = 'go'; signalAt = performance.now();
   if (ref) ref.play('attack', true);
   c.show('지금!', 'go'); Sound.play('signal'); $('flash').classList.add('on'); setTimeout(() => $('flash').classList.remove('on'), 160);
+  { const p = new THREE.Vector3(0, 2.4, -1.1); c.fx.ring(p, '#ffe45c', {r1:4, dur:.5}); c.fx.emit({at:p, n:40, spread:6, life:.5, c0:'#ffffff', c1:'#ffcb05', s0:.35, s1:.05}); c.fx.shakeIt(.18, .3); }
   // 남의 기록이 늦게 도착할 수 있어 조금 더 기다림
   const until = performance.now() + 1800;
   while (performance.now() < until && res.some(r => !r.out && r.t == null)) await wait(30);
-  phase = 'done';
+  phase = 'done'; c.ticks.splice(c.ticks.indexOf(push), 1); c.view.w = w0; c.resize();
   const extra = performance.now() + (Net.online() ? 900 : 0);
   while (performance.now() < extra && res.some(r => !r.out && r.t == null)) await wait(30);
   res.forEach((r, i) => { if (!r.out && r.t == null){ btns[i].classList.add('out'); c.label(i, '시간 초과'); } });
@@ -239,10 +216,14 @@ async function playRace(c){
     if (v === undefined){ if (!live) return; v = {k:cnt[i] + 1, at:performance.now() - t0}; }
     if (v.k <= cnt[i]) return; const add = v.k - cnt[i]; cnt[i] = v.k;
     pos[i] = Math.min(LEN, cnt[i]*PER); rate[i] += add; btns[i].classList.remove('bump'); void btns[i].offsetWidth; btns[i].classList.add('bump');
-    if (pos[i] >= LEN){ done[i] = v.at; c.label(i, `골인! ${(done[i]/1000).toFixed(2)}초`); btns[i].classList.add('hit'); Sound.play('confirm'); G.actors[i].play('glad', true); sparkles(G.actors[i].wrap.position.clone().setY(1.2), PAL[i], 12); }
+    if (cnt[i] % 2 === 0){ const p = G.actors[i].wrap.position; c.fx.emit({at:p.clone().setY(.5), v:new THREE.Vector3(0, .4, -1.2), n:2, spread:.5, life:.7, smoke:true, c0:'#e8d8b8', c1:'#c8b088', s0:.3, s1:.7, a:.5}); }
+    if (pos[i] >= LEN){ done[i] = v.at; c.label(i, `골인! ${(done[i]/1000).toFixed(2)}초`); btns[i].classList.add('hit'); Sound.play('confirm'); G.actors[i].play('glad', true);
+      const first = done.filter(d => d != null).length === 1, p = new THREE.Vector3(X[i], 3.2, Z0 + LEN);
+      c.fx.emit({at:p, n:first ? 60 : 24, spread:3.5, v:new THREE.Vector3(0, 1, 0), life:1.6, grav:3, c0:first ? '#ffcb05' : '#ffffff', c1:PAL[i], s0:.25, s1:.12}); if (first){ c.fx.ring(p.clone().setY(1.2), '#ffcb05', {r1:3}); Sound.play('win'); } }
     return v; });
   for (const i of [0,1,2,3]) if (c.cpu(i)) (async () => { const hz = 6.5 + Math.random()*3; while (live && done[i] == null){ await wait(1000/hz*(.7 + Math.random()*.6)); if (live) c.press(i); } })();
   const tick = dt => {
+    const lead = Math.max(...pos); view.at.z += ((-1.6 + lead*.45) - view.at.z)*(1 - Math.exp(-dt*2)); resize();
     G.actors.forEach((a, k) => {
       const target = new THREE.Vector3(X[k], .46, Z0 + pos[k]); a.wrap.position.lerp(target, 1 - Math.exp(-dt*12));
       rate[k] = Math.max(0, rate[k] - dt*6);
@@ -266,16 +247,16 @@ async function playTimer(c){
   c.show('시작!', 'go'); Sound.play('signal');
   const t0 = performance.now(); let live = true;
   c.onPress((i, v) => { if (t[i] != null) return; if (v === undefined){ if (!live) return; v = {s:(performance.now() - t0)/1000}; }
-    t[i] = v.s; btns[i].classList.add('hit'); c.label(i, '눌렀어요!'); G.actors[i].play('attack', true); Sound.play('select'); return v; });
+    t[i] = v.s; btns[i].classList.add('hit'); c.label(i, '눌렀어요!'); G.actors[i].play('attack', true); Sound.play('select'); { const p = G.actors[i].wrap.position.clone().setY(.5); c.fx.ring(p.setY(.47), PAL[i], {face:'up', r1:1.4, dur:.4}); } return v; });
   for (const i of [0,1,2,3]) if (c.cpu(i)) setTimeout(() => c.press(i), (3 + (Math.random() - .5)*.9)*1000);
   // 1초 동안 숫자 보여주고 숨기기
   const center = $('miniCenter');
-  while (performance.now() - t0 < 1000){ center.textContent = ((performance.now() - t0)/1000).toFixed(2); center.className = 'mc on'; await wait(30); }
-  c.show('?', 'fake'); Sound.duck(true);
+  while (performance.now() - t0 < 1000){ const x = ((performance.now() - t0)/1000).toFixed(2); center.textContent = x; center.className = 'mc on'; c.V.drawClock(x); await wait(30); }
+  c.show('?', 'fake'); Sound.duck(true); c.V.drawClock('?'); c.fx.emit({at:new THREE.Vector3(0, 3.6, -4.8), n:30, spread:2.5, life:.8, smoke:true, c0:'#b8a8e8', c1:'#5a4a8a', s0:.6, s1:1.4, a:.6});
   while (performance.now() - t0 < 6500 && t.some(v => v == null)) await wait(30);
   live = false; Sound.duck(false);
   if (Net.online()){ const e = performance.now() + 900; while (performance.now() < e && t.some(v => v == null)) await wait(30); }
-  c.show('공개!', 'go'); await wait(500);
+  c.show('공개!', 'go'); c.V.drawClock('3.00'); c.fx.ring(new THREE.Vector3(0, 3.6, -4.8), '#ffd86b', {r1:3.4}); Sound.play('sparkle'); await wait(500);
   const order = [0,1,2,3].map(i => ({i, ok:t[i] != null, d:t[i] != null ? Math.abs(t[i] - 3) : Infinity, txt:t[i] != null ? `${t[i].toFixed(2)}초` : '안 누름'})).sort((a, b) => a.d - b.d || a.i - b.i);
   order.forEach(o => c.label(o.i, o.txt + (o.ok ? ` (${o.d < .005 ? '딱 맞음!' : (t[o.i] > 3 ? '+' : '-') + o.d.toFixed(2)})` : '')));
   await wait(900);
@@ -306,7 +287,9 @@ async function playTug(c){
     if (i === -1){ if (!Net.isHostSide()){ p = v.p; if (v.press) v.press.forEach((n, k) => press[k] = Math.max(press[k], n)); } return; }
     if (v === undefined){ if (!live) return; v = 1; }
     if (Net.isHostSide()) p += i === boss ? -0.03 : 0.01; press[i]++;
-    G.actors[i].play('attack', true); btns[i].classList.remove('bump'); void btns[i].offsetWidth; btns[i].classList.add('bump'); return v; });
+    G.actors[i].play('attack', true); btns[i].classList.remove('bump'); void btns[i].offsetWidth; btns[i].classList.add('bump');
+    if (press[i] % 3 === 0){ const q = G.actors[i].wrap.position; c.fx.emit({at:q.clone().setY(.5), v:new THREE.Vector3(i === boss ? -.8 : .8, .3, 0), n:2, spread:.4, life:.6, smoke:true, c0:'#d8c8a0', c1:'#a89870', s0:.25, s1:.6, a:.45}); }
+    return v; });
   for (const i of [0,1,2,3]) if (c.cpu(i)) (async () => { const hz = i === boss ? 5 + Math.random()*2 : 6 + Math.random()*3; while (live){ await wait(1000/hz*(.7 + Math.random()*.6)); if (live) c.press(i); } })();
   const sendIv = setInterval(() => c.hostSend({p, press}), 100);
   const tick = dt => {
@@ -317,8 +300,15 @@ async function playTug(c){
   c.ticks.push(tick);
   while (performance.now() - t0 < 10000 && Math.abs(p) < 1) await wait(30);
   live = false; clearInterval(sendIv); c.hostSend({p, press}); c.ticks.splice(c.ticks.indexOf(tick), 1);
-  bossA.wrap.scale.setScalar(bs);
   const bossWin = p < 0;
+  // 진 쪽이 진흙탕에 첨벙
+  const losers = bossWin ? team : [boss];
+  await Promise.all(losers.map((i, k) => new Promise(res => { const a = G.actors[i], from = a.wrap.position.clone(), to = new THREE.Vector3((bossWin ? .35 : -.35) + (k - 1)*.25, -.05, (k - 1)*.6); const t1 = performance.now();
+    a.play('damage', true); const f = () => { const u = Math.min(1, (performance.now() - t1)/650); a.wrap.position.lerpVectors(from, to, u); a.wrap.position.y = from.y*(1 - u) + to.y*u + Math.sin(u*Math.PI)*.8; if (u < 1) requestAnimationFrame(f); else res(); }; setTimeout(f, k*120); })));
+  Sound.play('fx_water', {vol:.9, rate:.7}); Sound.play('fx_slime', {vol:.8});
+  for (const i of losers){ const q = G.actors[i].wrap.position.clone().setY(.2); c.fx.emit({at:q, n:40, spread:2.6, v:new THREE.Vector3(0, 3, 0), life:.9, grav:9, c0:'#8a6040', c1:'#4a3020', s0:.3, s1:.18, glow:false}); c.fx.ring(q.setY(.15), '#5a3a22', {face:'up', r1:2}); }
+  c.fx.shakeIt(.3, .5);
+  bossA.wrap.scale.setScalar(bs);
   c.label(boss, `${press[boss]}번 당김`); team.forEach(i => c.label(i, `${press[i]}번 당김`));
   await wait(400);
   return {bossWin, press};

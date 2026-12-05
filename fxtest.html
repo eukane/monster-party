@@ -15,7 +15,7 @@ const me = new Actor(await fetchMonSafe(q.get('me') || 'charmander'), 1.2), foe 
 me.wrap.position.copy(ME).setY(.16); foe.wrap.position.copy(FOE).setY(.16); me.faceTo(FOE); foe.faceTo(ME); A.sc.add(me.wrap, foe.wrap);
 const clock = new THREE.Clock(); let time = 0;
 renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), .05); time += dt; me.update(dt); foe.update(dt); cam.update(dt); arenaRender(A, dt, time); });
-cam[q.get('cam') || 'wide']();
+q.get('cam') === 'idle' ? cam.idle(1.2, 1.25, true) : cam[q.get('cam') || 'wide']();
 window.fire = (n, t) => moveFx(A.fx, {n, t}, ME.clone().add(new THREE.Vector3(0, .95, -.35)), FOE.clone().setY(.8), 1.25);
 window.ready = true;
 </script></body></html>
