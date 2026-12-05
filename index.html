@@ -110,6 +110,42 @@ em.t,#dexList em,#capTypes em{font-style:normal;font-size:12px;color:#fff;paddin
 #gNeedle{position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;background:var(--c,#1b1f2e);border-radius:3px;box-shadow:0 0 0 2px #fff}
 #gLabel{font:18px Jua,sans-serif;min-height:22px}
 #gStop{width:100%}
+#battle{position:fixed;inset:0;display:none;z-index:5;pointer-events:none}
+#battle.on{display:block}
+body.inBattle #hudTop,body.inBattle .legend,body.inBattle #ctrl{display:none!important}
+.btPlate{pointer-events:auto;background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(238,242,250,.95));color:#1b1f2e;border-radius:16px;padding:8px 12px 9px;box-shadow:0 6px 0 rgba(0,0,0,.18),0 10px 24px rgba(0,0,0,.25);border:3px solid #1b1f2e}
+.btPlate.foe{position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top));width:min(66vw,320px);animation:plateIn .5s cubic-bezier(.3,1.4,.5,1)}
+.btPlate.me{animation:plateIn2 .5s cubic-bezier(.3,1.4,.5,1)}
+@keyframes plateIn{from{transform:translateX(-120%)}}@keyframes plateIn2{from{transform:translateX(120%)}}
+.btPlate small#btTitle{display:block;font:12px Jua,sans-serif;letter-spacing:.5px}
+.btName{display:flex;gap:6px;align-items:center}.btName b{font:20px/1.1 Jua,sans-serif}.btName span{display:flex;gap:4px}
+.btName em,.btGrid em{font-style:normal;font-size:12px;color:#fff;padding:1px 8px;border-radius:99px;text-shadow:0 1px 0 rgba(0,0,0,.3);white-space:nowrap;display:inline-block}
+.btPlate .hp{display:flex;align-items:center;gap:8px;margin:4px 0 0;font:13px Jua,sans-serif}
+.btPlate .hpTrack{flex:1;height:12px;border-radius:9px;background:#3b4157;overflow:hidden;box-shadow:inset 0 2px 0 rgba(0,0,0,.35)}
+.btFill{height:100%;width:100%;background:#3ccf6b;border-radius:9px;transition:width .7s cubic-bezier(.3,.9,.3,1),background .3s}
+.btPlate .hp b{min-width:62px;text-align:end;font:14px Jua,sans-serif}
+#btFoeBalls{display:flex;gap:4px;margin-top:5px}#btFoeBalls i{width:12px;height:12px;border-radius:50%;background:linear-gradient(#ee2a35 50%,#fff 50%);box-shadow:0 0 0 2px #1b1f2e}#btFoeBalls i.down{filter:grayscale(1);opacity:.45}
+.btBottom{position:absolute;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom));display:grid;gap:8px;justify-items:end}
+.btPlate.me{width:min(72vw,330px)}
+#btParty{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+#btParty .pt{font:12px Jua,sans-serif;padding:1px 8px;border-radius:99px;background:#e3e8f3}
+#btParty .pt.on{background:#ffcb05}#btParty .pt.down{opacity:.4;text-decoration:line-through}
+.btCmd{width:100%;max-width:520px;justify-self:center;pointer-events:auto}
+.btGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btGrid .btn{min-height:62px;font:18px/1.15 Jua,sans-serif;padding:8px 10px;border:3px solid #1b1f2e;box-shadow:0 5px 0 #1b1f2e;background:var(--k,#fff);color:#1b1f2e;text-align:start;display:grid;align-content:center}
+.btGrid .btn small{font:12px "Gowun Dodum",sans-serif;opacity:.85}
+.btGrid .btn.mv{background:linear-gradient(135deg,var(--k) 0 62%,color-mix(in srgb,var(--k) 70%,#fff) 62%);color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.3)}
+.btGrid .btn:disabled{filter:saturate(.5) brightness(.95);opacity:.75}
+.btGrid .wait{grid-column:1/-1;text-align:center;font:15px Jua,sans-serif;color:#fff;text-shadow:0 2px 0 #1b1f2e}
+#btGauge{display:grid;gap:8px;justify-items:center;background:rgba(255,255,255,.95);border:3px solid #1b1f2e;border-radius:16px;padding:10px}
+#btNeedle{position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;background:var(--c,#1b1f2e);border-radius:3px;box-shadow:0 0 0 2px #fff}
+#btGLabel{font:18px Jua,sans-serif;min-height:22px;color:#1b1f2e}#btStop{width:100%}
+.dmgPop{position:fixed;z-index:6;font:34px Jua,sans-serif;color:#fff;-webkit-text-stroke:2px #1b1f2e;text-shadow:0 3px 0 #1b1f2e;pointer-events:none;transform:translate(-50%,-50%);animation:dmg .9s ease-out forwards}
+.dmgPop.big{font-size:46px;color:#ffe45c}.dmgPop.weak{color:#c9d2e6;font-size:28px}
+@keyframes dmg{0%{transform:translate(-50%,-30%) scale(.4);opacity:0}15%{transform:translate(-50%,-60%) scale(1.25);opacity:1}30%{transform:translate(-50%,-70%) scale(1)}100%{transform:translate(-50%,-140%) scale(1);opacity:0}}
+.effTag{position:fixed;left:50%;top:38%;z-index:6;transform:translate(-50%,-50%);font:30px Jua,sans-serif;color:#ffe45c;-webkit-text-stroke:2px #7a2a00;text-shadow:0 4px 0 #7a2a00;pointer-events:none;animation:eff 1.2s ease-out forwards;white-space:nowrap}
+.effTag.weak{color:#dfe6f5;-webkit-text-stroke-color:#3b4157;text-shadow:0 4px 0 #3b4157;font-size:24px}
+@keyframes eff{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}15%{transform:translate(-50%,-50%) scale(1.15);opacity:1}25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-70%)}}
 .mb.bump{animation:mbump .1s}@keyframes mbump{50%{transform:scale(.94)}}
 .wheelBox{position:relative;width:min(300px,72vw);aspect-ratio:1;margin:0 auto 10px}
 #wheelCv{width:100%;height:100%;display:block;filter:drop-shadow(0 6px 10px rgba(0,0,0,.2))}
@@ -226,6 +262,17 @@ em.t,#dexList em,#capTypes em{font-style:normal;font-size:12px;color:#fff;paddin
   <div id="capJoinBox"><p>다른 사람은 코인 5를 내고 끼어들 수 있어요</p><div id="capJoin"></div><div class="capTrack"><div id="capBar"></div></div></div>
   <button class="btn main" id="capGo">먼저 던지기</button>
 </div></div>
+<div id="battle">
+  <div class="btPlate foe"><small id="btTitle"></small><div class="btName"><b id="btFoeName"></b><span id="btFoeTypes"></span></div><div class="hp"><div class="hpTrack"><div class="btFill" id="btFoeFill"></div></div><b id="btFoeHp"></b></div><div id="btFoeBalls"></div></div>
+  <div class="btBottom">
+    <div class="btPlate me"><div class="btName"><b id="btMeName"></b><span id="btMeTypes"></span></div><div class="hp"><div class="hpTrack"><div class="btFill" id="btMeFill"></div></div><b id="btMeHp"></b></div><div id="btParty"></div></div>
+    <div class="btCmd">
+      <div class="btGrid" id="btActs" hidden></div>
+      <div class="btGrid" id="btPick" hidden></div>
+      <div id="btGauge" hidden><div class="gTrack"><div class="gGood"></div><div class="gGreat"></div><div id="btNeedle"></div></div><b id="btGLabel"></b><button class="btn main" id="btStop">멈추기!</button></div>
+    </div>
+  </div>
+</div>
 <button class="btn" id="capThrow" hidden>던지기!</button>
 <button class="btn" id="capMash" hidden>꽉 잡아!</button>
 <div id="ballPick" hidden></div>

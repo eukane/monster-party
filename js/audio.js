@@ -1,5 +1,5 @@
 // 소리: 첫 터치에서 켜고, 브금은 앞뒤 무음을 잘라 끊김 없이 반복
-const SFX = ['dice','tick','step1','step2','coin','coins','lose','banner','question','select','balldrop','wobble','catch','fail','badge','appear','win','signal','falsestart','throw','confirm','sparkle'];
+const SFX = ['dice','tick','step1','step2','coin','coins','lose','banner','question','select','balldrop','wobble','catch','fail','badge','appear','win','signal','falsestart','throw','confirm','sparkle','fx_ballopen','fx_beam','fx_boom','fx_elec','fx_fire','fx_ice','fx_ko','fx_metal','fx_psy','fx_rock','fx_slime','fx_water','fx_wind','fx_zap','hit_heavy','hit_light'];
 let ctx = null, master, musicBus, sfxBus, muted = false;
 const buffers = {}, loops = {};
 let current = null;

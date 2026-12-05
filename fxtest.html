@@ -1,0 +1,21 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}</style></head><body><div id="stage"></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {renderer, loadEnvironment} from './js/world.js';
+import {Actor, fetchMonSafe} from './js/pieces.js';
+import {getArena, ArenaCam, arenaRender, ME, FOE} from './js/arena.js';
+import {moveFx} from './js/movefx.js';
+document.getElementById('stage').appendChild(renderer.domElement); renderer.setSize(innerWidth, innerHeight);
+await loadEnvironment(() => {});
+const q = new URLSearchParams(location.search), type = q.get('arena') || '풀';
+const A = getArena(type), cam = new ArenaCam(A.cam, A.fx); cam.resize();
+const me = new Actor(await fetchMonSafe(q.get('me') || 'charmander'), 1.2), foe = new Actor(await fetchMonSafe(q.get('foe') || 'skiddo'), 1.25);
+me.wrap.position.copy(ME).setY(.16); foe.wrap.position.copy(FOE).setY(.16); me.faceTo(FOE); foe.faceTo(ME); A.sc.add(me.wrap, foe.wrap);
+const clock = new THREE.Clock(); let time = 0;
+renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), .05); time += dt; me.update(dt); foe.update(dt); cam.update(dt); arenaRender(A, dt, time); });
+cam[q.get('cam') || 'wide']();
+window.fire = (n, t) => moveFx(A.fx, {n, t}, ME.clone().add(new THREE.Vector3(0, .95, -.35)), FOE.clone().setY(.8), 1.25);
+window.ready = true;
+</script></body></html>

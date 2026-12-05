@@ -1,13 +1,14 @@
 // 게임 진행: 턴, 이동, 칸 효과, 체육관 배지, 카메라, 화면 표시
 // 온라인: 모든 기기가 같은 시드로 같은 계산을 하고, 고르는 순간(decide)만 그 자리 주인이 정해 모두에게 전한다.
 import * as THREE from 'three';
-import {KIND, GYM, GYM_NODES, BADGE_PRICE, KINDS, NEXT, POS, TILE_Y, PLAYERS, MON, RARITY, MAXTURN, TYPE_COLOR, zoneOf, LINES, EXP_NEED, EVO_PTS, STAGE_H, ITEMS, BAG_MAX, AWARDS, BONUS_PTS} from './data.js';
+import {KIND, GYM, GYM_NODES, BATTLE, KINDS, NEXT, POS, TILE_Y, PLAYERS, MON, RARITY, MAXTURN, TYPE_COLOR, zoneOf, LINES, EXP_NEED, EVO_PTS, STAGE_H, ITEMS, BAG_MAX, AWARDS, BONUS_PTS} from './data.js';
 import {renderer, scene, cam, tiles, outward, setActiveGym, loadEnvironment, updateWorld, gyms, beam, toon} from './world.js';
 import {Actor, fetchMon, fetchMonSafe} from './pieces.js';
 import {popText, coinBurst, shards, sparkles, updateFx, textSprite} from './fx.js';
 import {Sound} from './audio.js';
 import {runCapture} from './capture.js';
 import {runMinigame} from './minigame.js';
+import {runGymBattle} from './battle.js';
 import {Net, D, decide, barrier, RNG, rnd, rint, rpick, takeOverPending} from './net.js';
 import {setupLobby} from './lobby.js';
 
@@ -379,18 +380,26 @@ function drawSlime(){
 /* ---------- 체육관 ---------- */
 function weakMatches(pl, node){ const w = GYM[node].weak; return pl.dex.filter(d => MON[d.id].t.some(t => w.includes(t))); }
 async function gymStop(pl){
-  const node = pl.node, gym = GYM[node], match = weakMatches(pl, node), price = match.length ? BADGE_PRICE/2 : BADGE_PRICE;
+  const node = pl.node, gym = GYM[node], match = weakMatches(pl, node), fee = BATTLE.fee;
   const a = G.actors[pl.i]; a.play('idle'); faceCam(a);
-  const body = `가격 <b>코인 ${price}</b>${match.length ? ` <s>${BADGE_PRICE}</s><br>약점 타입 <b>${MON[match[0].id].n}</b> 덕분에 반값!` : `<br>약점 타입(${gym.weak.join(', ')}) 포켓몬이 있으면 반값이에요.`}<br>지금 코인 ${pl.coins}`;
-  const k = await G.askSeat(pl.i, `<span style="color:${gym.c}">${gym.type}</span> 체육관 배지`, body, [{label:'배지 사기', main:true, disabled:pl.coins < price, note:pl.coins < price ? '코인이 모자라요' : ''}, {label:'그냥 지나가기'}],
-    () => pl.coins >= price ? 0 : 1);
-  if (k !== 0 || pl.coins < price) return;
-  G.spend(pl, price); pl.badges++; drawPlayers();
+  const body = `관장과 배틀해서 이기면 배지! 도전비 <b>코인 ${fee}</b><br>지금 코인 ${pl.coins}<br><small>${match.length ? `약점을 찌를 수 있는 <b>${match.slice(0, 3).map(d => MON[d.id].n).join(', ')}</b>이(가) 있어요!` : `약점 타입: ${gym.weak.join(', ')}. 이 타입 포켓몬을 잡아 두면 유리해요.`}</small>`;
+  const k = await G.askSeat(pl.i, `<span style="color:${gym.c}">${gym.type}</span> 체육관 도전`, body, [{label:'도전하기', main:true, disabled:pl.coins < fee, note:pl.coins < fee ? '코인이 모자라요' : ''}, {label:'그냥 지나가기'}],
+    () => pl.coins >= fee ? 0 : 1);
+  if (k !== 0 || pl.coins < fee) return;
+  G.spend(pl, fee); drawPlayers();
+  const win = await runGymBattle(G, pl, node);
+  G.camFocus = null; faceCam(a);
+  if (!win){
+    a.play('damage', true); Sound.play('lose');
+    say(`${pl.name}: 관장에게 졌어요… 다음에 다시 도전해요. (경험치 +1)`); G.gainExp(pl, 1, '배틀');
+    await wait(1800); await G.flushEvolve(); return;
+  }
+  pl.badges++; drawPlayers();
   Sound.play('badge'); Sound.duck(true); setTimeout(() => Sound.duck(false), 1600);
   const head = a.wrap.position.clone().setY(TILE_Y + 2.1);
   sparkles(head, '#ffe45c', 22); popText('배지 획득!', '#ffe45c', head, '#7a5200', 1); a.play('glad', true);
-  say(`${pl.name} ${pl.mon}: ${gym.type} 배지를 얻었어요! (배지 ${pl.badges}개)`);
-  G.gainExp(pl, 2, '배지');
+  say(`${pl.name} ${pl.mon}: 관장을 이기고 ${gym.type} 배지를 얻었어요! (배지 ${pl.badges}개)`);
+  G.gainExp(pl, 3, '배지');
   await wait(1800);
   await moveGym(node);
   await G.flushEvolve();
