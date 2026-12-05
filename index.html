@@ -73,6 +73,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #dexList li.empty{display:block;color:var(--sub)}
 .stars{color:#e0a800;font-size:13px}
 em.t,#dexList em,#capTypes em{font-style:normal;font-size:12px;color:#fff;padding:1px 8px;border-radius:99px;text-shadow:0 1px 0 rgba(0,0,0,.25)}
+#end.on{place-items:end center;background:transparent}#end .card{max-height:52vh;overflow:auto}
 #rank{text-align:start;margin:0 0 16px;padding-inline-start:26px;display:grid;gap:6px}
 #rank li b{font:18px Jua,sans-serif}#rank li span{font:18px Jua,sans-serif;float:inline-end}#rank li small{display:block;color:var(--sub)}
 /* 포획 */
@@ -157,7 +158,9 @@ body.inBattle #hudTop,body.inBattle .legend,body.inBattle #ctrl{display:none!imp
 #wheelRes{font:26px Jua,sans-serif;min-height:34px;color:#c47a00}
 .items{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px;text-align:start}
 .items li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:12px;background:light-dark(#f3f5fa,#2a3048)}
-.items li b{font:16px Jua,sans-serif}.items li small{display:block;font-size:13px;color:var(--sub);line-height:1.35}
+.items li b{font:16px Jua,sans-serif;display:flex;align-items:center;gap:6px}
+.ii{width:44px;height:44px;flex:none;filter:drop-shadow(0 2px 0 rgba(0,0,0,.2))}.bp .ii{width:26px;height:26px;vertical-align:middle;margin-right:2px}
+.items li{border:2px solid #d8dde9}.items li small{display:block;font-size:13px;color:var(--sub);line-height:1.35}
 .items li.empty{display:block;color:var(--sub)}.items .later{font-size:12px;color:var(--sub);white-space:nowrap}
 .btn.sm{min-height:44px;padding:6px 14px;font-size:15px;flex:none}
 .it{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--k);margin-right:5px;box-shadow:0 0 0 2px #fff,0 0 0 3px rgba(0,0,0,.2);vertical-align:-1px}
@@ -191,6 +194,7 @@ body.inBattle #hudTop,body.inBattle .legend,body.inBattle #ctrl{display:none!imp
 #miniRes li{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:6px 10px;border-radius:12px;border-left:6px solid var(--c);background:light-dark(#f3f5fa,#2a3048)}
 #miniRes b{font:16px Jua,sans-serif;color:var(--c)}#miniRes em{font-style:normal;font:15px Jua,sans-serif}
 .keys{font-size:13px;color:var(--sub);margin:-6px 0 12px}
+#evoShade{position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(circle at 50% 45%,rgba(40,30,80,0) 18%,rgba(10,8,30,.82) 70%);opacity:0;transition:opacity .8s}#evoShade.on{opacity:1}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:8;transition:opacity .15s}#flash.on{opacity:.75;transition:none}
 #wipe{position:fixed;inset:0;background:#1b4f7a;clip-path:circle(0% at 50% 50%);transition:clip-path .45s cubic-bezier(.6,0,.4,1);z-index:9;pointer-events:none}
 #wipe.on{clip-path:circle(150% at 50% 50%)}
@@ -289,14 +293,14 @@ body.inBattle #hudTop,body.inBattle .legend,body.inBattle #ctrl{display:none!imp
 <div class="modal" id="award"><div class="card award"><small class="aw0">비밀 보너스 상</small><h2 id="awName"></h2><p id="awDesc"></p><div id="awWin"></div><button class="btn main" id="awNext">다음</button></div></div>
 <div class="modal" id="wheel"><div class="card"><h2>행운 룰렛</h2><p id="wheelWho"></p><div class="wheelBox"><canvas id="wheelCv"></canvas><i class="pin"></i></div><p id="wheelRes"></p><button class="btn main" id="wheelGo">돌리기!</button></div></div>
 <div class="modal" id="dex"><div class="card"><h2 id="dexTitle"></h2><p id="dexSum"></p><ul id="dexList"></ul><button class="btn main" id="dexClose">닫기</button></div></div>
-<div class="modal" id="end"><div class="card"><h2>최종 결과!</h2><p>점수 = 배지 × 5 + 도감 점수(일반 1, 희귀 2, 전설 5) + 진화 점수(1차 2, 최종 5)</p><ol id="rank"></ol><button class="btn main" id="again">다시 하기</button></div></div>
+<div class="modal endModal" id="end"><div class="card"><h2>최종 결과!</h2><p>점수 = 배지 × 5 + 도감 점수(일반 1, 희귀 2, 전설 5) + 진화 점수(1차 2, 최종 5)</p><ol id="rank"></ol><button class="btn main" id="again">다시 하기</button></div></div>
 
 <!-- 미니게임 -->
 <div id="mini"><button class="mb"><i></i><b></b><small></small></button><button class="mb"><i></i><b></b><small></small></button><button class="mb"><i></i><b></b><small></small></button><button class="mb"><i></i><b></b><small></small></button></div>
 <div class="mc" id="miniCenter"></div>
 <div class="modal" id="miniCard"><div class="card"><h2 id="miniTitle"></h2><p id="miniRules"></p><p class="keys" id="miniKeys"></p><p id="miniPrize"></p><button class="btn main" id="miniStart">시작!</button></div></div>
 <div class="modal" id="miniResult"><div class="card"><h2>미니게임 결과</h2><ul id="miniRes"></ul><button class="btn main" id="miniBack">말판으로 돌아가기</button></div></div>
-<div id="flash"></div><div id="wipe"></div>
+<div id="evoShade"></div><div id="flash"></div><div id="wipe"></div>
 <div class="modal" id="netLost"><div class="card"><h2>연결이 끊겼어요</h2><p>방장 화면에 다시 연결하는 중이에요. 잠시만요…</p></div></div>
 
 <!-- 시작 화면 -->

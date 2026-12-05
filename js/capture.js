@@ -10,6 +10,7 @@ import {Net, D, decide, barrier, rnd, rpick} from './net.js';
 import {getWild, ArenaCam, arenaRender, ME, FOE} from './arena.js';
 import {moveFx} from './movefx.js';
 import {popAt, effTag, hideCmd, gauge} from './battle.js';
+import {ICON} from './icons.js';
 
 const RULE = {common:{period:1.35, tol:15, h:1.25}, rare:{period:1.05, tol:11, h:1.6}, legend:{period:.82, tol:8, h:2.3}};
 const BASE_P = {common:.42, rare:.28, legend:.14};
@@ -246,7 +247,7 @@ function throwPhase(c, tp, isOwner){
     const pick = $('ballPick'), owned = ['superball','hyperball'].filter(id => tp.items.includes(id));
     if (owned.length && G.mine(tp.i)){
       pick.hidden = false;
-      const drawPick = () => { pick.innerHTML = ['poke', ...owned].map(id => `<button class="bp${id === ball ? ' on' : ''}" data-id="${id}" style="--k:${id === 'poke' ? '#ee2a35' : ITEMS[id].c}">${id === 'poke' ? '몬스터볼' : ITEMS[id].n}</button>`).join('');
+      const drawPick = () => { pick.innerHTML = ['poke', ...owned].map(id => `<button class="bp${id === ball ? ' on' : ''}" data-id="${id}" style="--k:${id === 'poke' ? '#ee2a35' : ITEMS[id].c}">${ICON[id] ? `<img class="ii" src="${ICON[id]}" alt="">` : ''}${id === 'poke' ? '몬스터볼' : ITEMS[id].n}</button>`).join('');
         pick.querySelectorAll('button').forEach(b => b.onclick = () => { ball = b.dataset.id; tol = tolBase*ballMul(); Sound.play('select'); drawPick(); }); };
       drawPick();
     }

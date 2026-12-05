@@ -37,6 +37,24 @@ function textBoard(w, h){
 }
 
 const BUILD = {
+  // 시상대: 밤하늘 불꽃놀이, 1~4등 단상
+  podium(){
+    const V = base({sky:['#0b1030','#3a2a6e'], fog:'#1c1a44', hemi:['#c8d0ff','#2a2040'], hemiI:1.4, sun:'#fff0d8', sunI:2, sunPos:[3, 10, 9], ground:'#3a3466', ground2:'#2a2550', fogNear:22, fogFar:60});
+    const {sc, upd, fx} = V;
+    const deck = new THREE.Mesh(new THREE.CylinderGeometry(6, 6.3, .4, 48), toon('#f4efe2')); deck.position.y = .2; deck.receiveShadow = true; sc.add(deck);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(6.1, .1, 8, 64), toon('#ffcb05')); rim.rotation.x = Math.PI/2; rim.position.y = .41; sc.add(rim);
+    const SPOT = [[0, 1.5, '#ffd34d'], [-1.75, 1.05, '#cfd8e6'], [1.75, .75, '#e0a070'], [-3.4, .4, '#9aa0b8']];
+    const blocks = SPOT.map(([x, h, c], k) => { const b = new THREE.Mesh(new THREE.BoxGeometry(1.55, h, 1.5), toon(c)); b.position.set(x, .4 + h/2, 0); b.castShadow = b.receiveShadow = true; sc.add(b);
+      const n = textBoard(1.1, .8); n.position.set(x, .4 + h/2, .76); n.userData.draw((g, w, hh) => { g.fillStyle = 'rgba(0,0,0,0)'; g.clearRect(0, 0, w, hh); g.fillStyle = '#1d1a26'; g.font = `${hh*.8}px Jua, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(`${k + 1}`, w/2, hh*.55); }); n.material.transparent = true; sc.add(n);
+      return {x, top:.4 + h}; });
+    for (const x of [-5, 5]){ const p = new THREE.Mesh(new THREE.CylinderGeometry(.1, .12, 5, 10), toon('#d9dde8')); p.position.set(x, 2.5, -2.5); sc.add(p);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(2.4, 5.4, 24, 1, true), new THREE.MeshBasicMaterial({color:'#fff6d0', transparent:true, opacity:.08, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide})); cone.position.set(x*.55, 2.6, -1.2); cone.lookAt(x, 5, -2.5); cone.rotateX(Math.PI/2); sc.add(cone); }
+    // 불꽃놀이
+    let t = 0; const cols = ['#ffcb05','#ff6a3d','#2f8cff','#22a85a','#ff7ad9','#9b6bff'];
+    upd.push(dt => { t -= dt; if (t > 0) return; t = .5 + Math.random()*.6; const p = new THREE.Vector3((Math.random() - .5)*16, 7 + Math.random()*4, -8 - Math.random()*6), c = cols[Math.floor(Math.random()*cols.length)];
+      fx.emit({at:p, n:60, spread:5, life:1.4, grav:1.2, drag:1.2, c0:'#ffffff', c1:c, s0:.4, s1:.1}); fx.flash(p, c, 3, .4); });
+    return {...V, blocks};
+  },
   // 석양의 결투장: 나무 원판 무대, 울타리, 수레, 바람에 날리는 먼지
   signal(){
     const V = base({sky:['#ff7b42','#ffe0a8'], fog:'#f3b47a', hemi:['#ffe2c4','#7a4a2a'], hemiI:.95, sun:'#ffb070', sunI:2.6, sunPos:[-12, 6, 4], ground:'#d9ad72', ground2:'#b88a52',

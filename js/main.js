@@ -12,6 +12,8 @@ import {runGymBattle} from './battle.js';
 import {Net, D, decide, barrier, RNG, rnd, rint, rpick, takeOverPending} from './net.js';
 import {setupLobby} from './lobby.js';
 import {VFX} from './vfx.js';
+import {makeIcons, ICON} from './icons.js';
+import {getVenue} from './venues.js';
 import {ZONES} from './data.js';
 
 const $ = id => document.getElementById(id);
@@ -189,40 +191,56 @@ G.gainExp = (pl, n, why, silent) => {
 };
 G.evoQueue = [];
 G.flushEvolve = async () => { while (G.evoQueue.length){ await evolve(G.evoQueue.shift()); } };
+// 진화: 화면이 어두워지고, 하얀 실루엣이 옛 모습과 새 모습을 점점 빠르게 오가다가 빛과 함께 변신
+const WHITE = new THREE.MeshBasicMaterial({color:'#ffffff'});
+function whiten(a, on){ a.model.parent.traverse(o => { if (!o.isMesh) return; if (on){ if (!o.userData.mat) o.userData.mat = o.material; o.material = WHITE; } else if (o.userData.mat){ o.material = o.userData.mat; delete o.userData.mat; } }); }
 async function evolve(pl){
   const old = G.actors[pl.i], line = LINES[pl.i], from = line.stages[pl.stage], to = line.stages[pl.stage + 1];
   const gltfP = fetchMonSafe(to.f);
   const p0 = old.wrap.position.clone(), inward = p0.clone().setY(0).negate(); if (inward.length() < 2) inward.set(0,0,1); inward.normalize();
-  G.camFocus = {at:p0.clone().setY(1.1), pos:p0.clone().add(inward.multiplyScalar(5.5)).add(new THREE.Vector3(0, 2.6, 0))};
+  G.camFocus = {at:p0.clone().setY(1.2), pos:p0.clone().add(inward.multiplyScalar(5.2)).add(new THREE.Vector3(0, 2.2, 0))};
   faceCam(old); old.play('idle');
+  // 같은 칸에 있는 다른 포켓몬은 잠시 숨겨서 가리지 않게
+  const hid = G.actors.filter(a => a !== old && a.wrap.visible && a.wrap.position.distanceTo(p0) < 2.2); hid.forEach(a => a.wrap.visible = false);
   say(`어라…? ${pl.name}의 ${from.n}의 모습이…!`);
-  Sound.duck(true); await wait(900);
-  const mats = []; old.model.traverse(o => { if (o.isMesh && o.material.emissive) mats.push(o.material); });
-  const t0 = performance.now(); let gltf = null; gltfP.then(g => gltf = g);
-  while (performance.now() - t0 < 2600 || !gltf){
-    const k = (performance.now() - t0)/1000, f = (Math.sin(k*k*7) + 1)/2;
-    for (const m of mats){ m.emissive.setRGB(f, f, f); }
-    old.wrap.scale.setScalar(1 + Math.sin(k*k*7)*.05);
-    if (Math.random() < .3) sparkles(p0.clone().setY(.4 + Math.random()*old.height), '#ffffff', 3);
-    Sound.play('tick', {vol:.25, rate:1 + k*.3});
-    await wait(70);
-  }
-  $('flash').classList.add('on'); setTimeout(() => $('flash').classList.remove('on'), 220);
+  Sound.duck(true); $('evoShade').classList.add('on'); await wait(1100);
+  const gltf = await gltfP;
   const na = new Actor(gltf, STAGE_H[pl.stage + 1], pl.c); na.file = to.f;
-  na.wrap.position.copy(old.wrap.position); na.wrap.rotation.y = old.wrap.rotation.y; scene.add(na.wrap); scene.remove(old.wrap);
+  na.wrap.position.copy(old.wrap.position); na.wrap.rotation.y = old.wrap.rotation.y; na.wrap.visible = false; scene.add(na.wrap);
+  G.tick.push(na._tick = dt => na.update(dt));
+  // 하얗게 물들기
+  whiten(old, true); whiten(na, true); Sound.play('fx_psy', {vol:.6, rate:.8}); bfx.flash(p0.clone().setY(1), '#ffffff', 6, .6);
+  for (let k = 0; k < 40; k++) bfx.emit({at:p0.clone().add(new THREE.Vector3((Math.random() - .5)*3, Math.random()*.4, (Math.random() - .5)*3)), v:new THREE.Vector3(0, 1.6, 0), n:1, life:1.4, c0:'#ffffff', c1:'#bfe8ff', s0:.14, s1:.04, drag:.2});
+  await wait(700);
+  // 옛 모습 ↔ 새 모습을 점점 빠르게
+  const t0 = performance.now(), dur = 3200; let last = -1, flip = false;
+  while (performance.now() - t0 < dur){
+    const k = (performance.now() - t0)/dur, period = 520*(1 - k)**1.6 + 45, n = Math.floor((performance.now() - t0)/period);
+    if (n !== last){ last = n; flip = !flip; old.wrap.visible = !flip; na.wrap.visible = flip; Sound.play('tick', {vol:.35, rate:.8 + k*.9}); }
+    const sc = 1 + Math.sin(k*40)*.03*k; old.wrap.scale.setScalar(sc); na.wrap.scale.setScalar(sc);
+    if (Math.random() < .5) bfx.spiral(p0.clone(), '#ffffff', {r:1 - k*.5, h:2.4, n:2, life:.5, s0:.18});
+    await wait(16);
+  }
+  // 변신!
+  $('flash').classList.add('on'); setTimeout(() => $('flash').classList.remove('on'), 260);
+  scene.remove(old.wrap); old.wrap.visible = true; whiten(old, false); na.wrap.visible = true; whiten(na, false); na.wrap.scale.setScalar(1);
+  G.tick.splice(G.tick.indexOf(na._tick), 1);
   G.actors[pl.i] = na; if (block.userData.a === old) block.userData.a = na;
   pl.stage++; pl.mon = to.n;
+  $('evoShade').classList.remove('on');
+  const c = p0.clone().setY(1.2);
+  bfx.ring(c, '#ffe45c', {r1:4, dur:.6}); bfx.ring(c, '#ffffff', {r1:2.6, dur:.45}); bfx.emit({at:c, n:80, spread:5, life:1, c0:'#ffffff', c1:'#ffe45c', s0:.32, s1:.05}); bfx.shakeIt(.18, .4);
   sparkles(p0.clone().setY(1.2), '#ffe45c', 30); Sound.play('badge'); na.play(na.has('roar') ? 'roar' : 'glad', true);
   drawPlayers();
-  await banner(`${from.n} → ${to.n}!`, pl.c, 1500);
+  await banner(`${from.n} → ${to.n}!`, pl.c, 1600);
   say(`${pl.name}: ${from.n}은(는) ${to.n}(으)로 진화했다! ${line.ability[pl.stage]} · 기술 ${line.moves[pl.stage].n}`);
   Sound.duck(false); await wait(1800);
-  G.camFocus = null; await wait(400);
+  G.camFocus = null; hid.forEach(a => a.wrap.visible = true); await wait(400);
   const nxt = line.stages[pl.stage + 1]; if (nxt) fetchMon(nxt.f).catch(() => {});
 }
 
 /* ---------- 상점과 가방 ---------- */
-const itemChip = id => `<i class="it" style="--k:${ITEMS[id].c}"></i>${ITEMS[id].n}`;
+const itemChip = id => ICON[id] ? `<img class="ii" src="${ICON[id]}" alt="">${ITEMS[id].n}` : `<i class="it" style="--k:${ITEMS[id].c}"></i>${ITEMS[id].n}`;
 // 고르는 동안은 상태를 바꾸지 않고, 산 목록만 정해서 모두에게 보낸 뒤 똑같이 적용
 function shopUI(pl){
   return new Promise(res => {
@@ -565,12 +583,25 @@ async function finish(){
   }
   G.overview = false;
   const r = [...st.players].sort((a, b) => score(b) - score(a) || b.coins - a.coins || a.i - b.i);
+  // 시상대로
+  $('wipe').classList.add('on'); await wait(450);
+  const V = getVenue('podium'), saved = G.actors.map(a => ({p:a.wrap.position.clone(), r:a.wrap.rotation.y, parent:a.wrap.parent}));
+  r.forEach((p, k) => { const a = G.actors[p.i], b = V.blocks[k]; V.sc.add(a.wrap); a.wrap.position.set(b.x, b.top, 0); a.wrap.rotation.y = 0; if (a.ring) a.ring.visible = false; a.play(k === 0 ? (a.has('roar') ? 'roar' : 'glad') : k === 3 ? 'damage' : 'glad', true); });
+  const pc = V.cam, pdResize = () => { pc.aspect = innerWidth/innerHeight; pc.fov = pc.aspect < .9 ? 56 : 40; pc.updateProjectionMatrix(); }; pdResize(); addEventListener('resize', pdResize);
+  let ang = 0; G.inMini = true; G.miniRender = (dt, time) => { for (const a of G.actors) a.update(dt); for (const f of V.upd) f(dt, time, V.fx); V.fx.update(dt);
+    ang += dt*.12; const d = pc.aspect < .9 ? 11.5 : 9; pc.position.set(Math.sin(Math.sin(ang)*.35)*d, 3.4, Math.cos(Math.sin(ang)*.35)*d); pc.lookAt(-.6, 1.6, 0); renderer.render(V.sc, pc); };
+  await wait(250); $('wipe').classList.remove('on'); Sound.play('win');
+  for (let k = 0; k < 6; k++){ V.fx.emit({at:new THREE.Vector3(0, 4.5, 0), n:30, spread:4, life:1.8, grav:2, c0:['#ffcb05','#ff6a3d','#2f8cff','#22a85a'][k % 4], c1:'#ffffff', s0:.25, s1:.12}); await wait(150); }
+  await banner(`우승! ${r[0].name} ${r[0].mon}`, r[0].c, 2200);
+  G.podiumBack = async () => { $('wipe').classList.add('on'); await wait(450); G.actors.forEach((a, k) => { if (saved[k]){ saved[k].parent.add(a.wrap); a.wrap.position.copy(saved[k].p); a.wrap.rotation.y = saved[k].r; if (a.ring) a.ring.visible = true; } });
+    removeEventListener('resize', pdResize); G.inMini = false; G.miniRender = null; await wait(250); $('wipe').classList.remove('on'); };
   $('rank').innerHTML = r.map(p => `<li><b style="color:${p.c}">${p.name} ${p.mon}</b> <span>${score(p)}점</span><small>배지 ${p.badges} · 도감 ${p.dex.length}마리(${dexPoints(p)}점) · ${LINES[p.i].stages[p.stage].n}(진화 ${EVO_PTS[p.stage]}점) · 보너스 ${p.bonus}점 · 코인 ${p.coins}</small></li>`).join('');
   $('end').classList.add('on'); drawPlayers(); Sound.play('badge');
   const seed = await decide('host',
     () => new Promise(r => { const b = $('again'); b.disabled = false; b.textContent = '다시 하기'; b.onclick = () => { Sound.play('confirm'); r(Math.floor(Math.random()*2**31)); }; }), null,
     () => { const b = $('again'); b.disabled = true; b.textContent = '방장이 고르면 다시 시작'; return null; });
   $('end').classList.remove('on');
+  if (G.podiumBack){ await G.podiumBack(); G.podiumBack = null; }
   return seed;
 }
 
@@ -664,6 +695,7 @@ const prog = {}; const totalGuess = 690280 + 993748 + 1120900 + 780004 + 539124;
 const upd = (k) => e => { prog[k] = e.loaded; const got = Object.values(prog).reduce((a, b) => a + b, 0); $('fill').style.width = Math.min(100, got/totalGuess*100) + '%'; $('loadTxt').textContent = `${(got/1048576).toFixed(1)} / ${(totalGuess/1048576).toFixed(1)} MB`; };
 const ready = Promise.all([loadEnvironment(upd('env')), ...PLAYERS.map((p, i) => fetchMon(p.file, upd(p.file)).then(g => { const a = new Actor(g, HEIGHT, p.c); a.file = p.file; scene.add(a.wrap); G.actors[i] = a; }))])
 .then(() => {
+  try { makeIcons(); } catch (e) { console.warn(e); }
   fetchMon('machop').catch(() => {}); LINES.forEach(l => fetchMon(l.stages[1].f).catch(() => {}));
   $('loadBox').hidden = true;
 }).catch(e => { $('loadTxt').textContent = '불러오지 못했어요: ' + (e && e.message || e); console.error(e); throw e; });
