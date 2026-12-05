@@ -11,6 +11,8 @@ import {runMinigame} from './minigame.js';
 import {runGymBattle} from './battle.js';
 import {Net, D, decide, barrier, RNG, rnd, rint, rpick, takeOverPending} from './net.js';
 import {setupLobby} from './lobby.js';
+import {VFX} from './vfx.js';
+import {ZONES} from './data.js';
 
 const $ = id => document.getElementById(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -23,6 +25,8 @@ const START_XP = +(QS.get('xp') || 0);
 const cpuWait = (a = 600, b = 1400) => wait(a + Math.random()*(b - a));
 
 $('stage').appendChild(renderer.domElement);
+// 말판 이펙트(먼지, 반짝임, 고리, 화면 흔들림)
+const bfx = new VFX(scene, cam);
 
 /* ---------- 상태 ---------- */
 export const G = {state:null, actors:[], camFocus:null, overview:false, wait, $, say:null, banner:null, drawPlayers:null, tick:[], decide, barrier, rnd, rint, rpick, Net, cpuWait};
@@ -124,9 +128,10 @@ let counter = null;
 function setCounter(a, n){ if (counter){ scene.remove(counter); counter.material.map.dispose(); counter = null; } if (n > 0){ counter = textSprite(String(n), '#ffffff', '#1b4f7a', .95); counter.userData.a = a; scene.add(counter); } }
 
 /* ---------- 이동 ---------- */
-function tween(a, to, dur){
+function tween(a, to, dur, hop = .32){
   return new Promise(res => { const from = a.wrap.position.clone(), t0 = performance.now(); a.wrap.rotation.y = Math.atan2(to.x-from.x, to.z-from.z);
-    const step = now => { const k = Math.min(1, (now-t0)/dur); a.wrap.position.lerpVectors(from, to, k); if (k < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+    const step = now => { const k = Math.min(1, (now-t0)/dur); a.wrap.position.lerpVectors(from, to, k); a.wrap.position.y += Math.sin(k*Math.PI)*hop;
+      if (k < 1) requestAnimationFrame(step); else { bfx.emit({at:to.clone().setY(TILE_Y + .08), n:5, spread:.9, v:new THREE.Vector3(0, .4, 0), life:.6, smoke:true, c0:'#ffffff', c1:'#e8e0d0', s0:.22, s1:.5, a:.55}); res(); } }; requestAnimationFrame(step); });
 }
 const arrows = [];
 const arrowGeo = (() => { const sh = new THREE.Shape(); sh.moveTo(0,.62); sh.lineTo(.46,.1); sh.lineTo(.18,.1); sh.lineTo(.18,-.5); sh.lineTo(-.18,-.5); sh.lineTo(-.18,.1); sh.lineTo(-.46,.1); sh.lineTo(0,.62);
@@ -439,6 +444,11 @@ async function land(pl){
     a.play('damage', true); popText(`점액! -${t}`, '#d7b8ff', head, '#3b1a6b', .8); Sound.play('lose'); say(`${pl.name}: 미끄러운 점액에 걸려 코인 ${t}개가 ${owner4.name}에게 갔어요!`); drawPlayers(); await wait(1400); }
   if (pl.i === 3 && pl.stage > 0 && pl.node !== 0){ st.slime[pl.node] = pl.stage === 1 ? 3 : 5; drawSlime(); }
   if (pl.node === st.activeGym){ await gymStop(pl); return; }
+  { const kc = GYM[pl.node] ? GYM[pl.node].c : (KIND[k].c.startsWith('#') ? KIND[k].c : '#ffffff'), tp = POS[pl.node].clone().setY(TILE_Y + .05);
+    bfx.ring(tp, kc, {face:'up', r0:.4, r1:1.9, dur:.45}); tiles[pl.node].bounce = 0;
+    if (k === 'blue') bfx.emit({at:tp.clone().setY(.6), v:new THREE.Vector3(0, 2.2, 0), n:24, spread:1.4, life:.9, grav:3, c0:'#bfe3ff', c1:'#2f7ff0', s0:.22, s1:.05});
+    if (k === 'red'){ bfx.emit({at:tp.clone().setY(.4), n:18, spread:1.2, life:1, smoke:true, c0:'#5a2a33', c1:'#1a0a10', s0:.4, s1:1, a:.55}); bfx.shakeIt(.12, .3); }
+    if (k === 'luck') bfx.spiral(tp, '#ff8ad8', {r:.7, h:1.6, n:30}); }
   if (k === 'blue'){ pl.coins += 3; dur = a.play('glad', true); coinBurst(a.wrap.position.clone().setY(1.2), 3); popText('+3', '#ffd21c', head, '#7a5200'); Sound.play('coin'); Sound.play('coins', {delay:.15, vol:.6}); say(`${pl.name} ${pl.mon}: 파랑 칸! 코인 3개를 받았어요.`); }
   else if (k === 'red'){ pl.stats.red++; const lost = Math.min(3, pl.coins); pl.coins -= lost; dur = a.play('damage', true); popText('-' + lost, '#ff6b7a', head, '#5a0010'); Sound.play('lose'); say(`${pl.name} ${pl.mon}: 빨강 칸… 코인 ${lost}개를 잃었어요.`); }
   else if (k === 'grass'){ drawPlayers(); await runCapture(G, pl); drawPlayers(); return; }
@@ -458,16 +468,22 @@ function preUI(pl){
     say(Net.online() ? `내 차례! 주사위 블록을 쳐 보세요.` : `${pl.name} ${pl.mon} 차례예요. 주사위 블록을 쳐 보세요!`);
   });
 }
+async function jumpHit(a){
+  const y0 = a.wrap.position.y; a.play('attack', true); Sound.play('throw', {vol:.5, rate:1.4});
+  await new Promise(r => { const t0 = performance.now(); const f = now => { const k = Math.min(1, (now - t0)/380); a.wrap.position.y = y0 + Math.sin(k*Math.PI)*.75; if (k < 1) requestAnimationFrame(f); else r(); }; requestAnimationFrame(f);
+    setTimeout(() => { const p = block.position.clone(); bfx.emit({at:p, n:26, spread:4, life:.5, c0:'#fff6b0', c1:'#ffb300', s0:.28, s1:.04}); bfx.ring(p, '#ffd21c', {r1:1.8, dur:.3}); bfx.flash(p, '#fff2a0', 5, .2); block.scale.multiplyScalar(1.25); setTimeout(() => block.scale.multiplyScalar(1/1.25), 120); }, 180); });
+  a.wrap.position.y = y0;
+}
 async function rollBlock(pl){
-  const a = G.actors[pl.i]; faceCam(a); a.play('attack', true);
-  await wait(380);
+  const a = G.actors[pl.i]; faceCam(a);
+  await jumpHit(a);
   const rollOne = () => TEST_DICE.length ? TEST_DICE.shift() : 1 + rint(6);
   blockSpin = false; let n = rollOne();
   blockMat.map = faces[n-1]; blockMat.needsUpdate = true; Sound.play('dice');
   shards(block.position.clone(), '#ffd21c');
   if (S().dice2){
     S().dice2 = false; popText(String(n), '#ffe35c', block.position.clone(), '#8a5a00', .8);
-    blockSpin = true; await wait(700); a.play('attack', true); await wait(380); blockSpin = false;
+    blockSpin = true; await wait(700); await jumpHit(a); blockSpin = false;
     const m = rollOne(); blockMat.map = faces[m-1]; Sound.play('dice'); shards(block.position.clone(), '#ffd21c');
     popText(String(m), '#ffe35c', block.position.clone().add(new THREE.Vector3(0,.3,0)), '#8a5a00', .8); n += m; block.scale.setScalar(1);
   }
@@ -611,6 +627,17 @@ G.begin = async snap => {
 G.newSnap = (seed, turns) => { const st = newState(seed, turns); return {state:st, n:0, rng:RNG.s, turns}; };
 G.seatsChanged = () => { if (S()) for (const pl of S().players){ const s = Net.seats[pl.i]; if (s && s.kind === 'human' && s.name) pl.name = s.name; } drawPlayers(); };
 
+/* ---------- 구역 분위기 입자 ---------- */
+const SHAKE = new THREE.Vector3();
+const ZAMB = [{c0:'#fffbd0', c1:'#d6f5a0', rise:.18}, {c0:'#ffffff', c1:'#bfe8ff', rise:.35}, {c0:'#ffffff', c1:'#ffe0a8', rise:.1}, {c0:'#fff0a0', c1:'#ff4a12', rise:1.1}, {c0:'#e6dcff', c1:'#8f6bff', rise:.4}];
+const ZC = ZONES.map((z, k) => { const v = new THREE.Vector3(); let n = 0; for (let i = z.from; i <= z.to; i++){ v.add(POS[i]); n++; } return v.multiplyScalar(1/n); });
+let ambT = 0;
+function ambience(dt){
+  ambT += dt; if (ambT < .06) return; ambT = 0;
+  const z = Math.floor(Math.random()*ZC.length), a = ZAMB[z], c = ZC[z];
+  bfx.emit({at:new THREE.Vector3(c.x + (Math.random() - .5)*9, .3 + Math.random()*2, c.z + (Math.random() - .5)*9), v:new THREE.Vector3((Math.random() - .5)*.3, a.rise, (Math.random() - .5)*.3), n:1, life:3.2, c0:a.c0, c1:a.c1, s0:.1, s1:.04, drag:.1});
+}
+
 /* ---------- 루프 ---------- */
 const clock = new THREE.Clock(); let time = 0;
 renderer.setAnimationLoop(() => {
@@ -618,7 +645,7 @@ renderer.setAnimationLoop(() => {
   if (G.inMini && G.miniRender){ G.miniRender(dt, time); return; }
   for (const a of G.actors) a && a.update(dt);
   for (const f of G.tick) f(dt, time);
-  updateWorld(dt, time); updateFx(dt);
+  updateWorld(dt, time); updateFx(dt); bfx.update(dt); ambience(dt);
   if (block && block.visible && block.userData.a){ const p = block.userData.a.wrap.position; block.position.set(p.x, TILE_Y + block.userData.a.height + 1.05 + Math.sin(time*3)*.08, p.z); block.rotation.y += dt*1.6;
     if (blockSpin && (blockTick += dt) > .08){ blockTick = 0; blockNum = blockNum % 6 + 1; blockMat.map = faces[blockNum-1]; } }
   if (counter && counter.userData.a){ const p = counter.userData.a.wrap.position; counter.position.set(p.x, TILE_Y + counter.userData.a.height + .9, p.z); }
@@ -626,7 +653,8 @@ renderer.setAnimationLoop(() => {
   const st = S(), g = camGoal(), kk = 1 - Math.exp(-dt*(st && st.moving ? 7 : G.camFocus ? 4 : 3.2));
   scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, G.overview || !st ? 260 : 110, 1 - Math.exp(-dt*3)); scene.fog.near = scene.fog.far*.5;
   look.lerp(g.at, kk); goalPos.copy(g.pos); cam.position.lerp(goalPos, kk); cam.lookAt(look);
-  renderer.render(scene, cam);
+  const sh = bfx.shakeOffset(dt, SHAKE); cam.position.add(sh);
+  renderer.render(scene, cam); cam.position.sub(sh);
 });
 
 /* ---------- 불러오기 ---------- */

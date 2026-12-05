@@ -169,32 +169,33 @@ const claim = (x, z, r) => taken.push([x, z, r]);
 const gymParts = [];
 export const gyms = {};
 function buildGym(i){
-  const gym = GYM[i], out = outward(i), p = POS[i].clone().add(out.clone().multiplyScalar(2.55));
+  // 돔 지붕 경기장: 흰 몸통 + 타입색 띠·돔 + 정문 아치 + 상징판 + 깃발
+  const gym = GYM[i], out = outward(i), p = POS[i].clone().add(out.clone().multiplyScalar(2.6));
   const root = new THREE.Group(); root.position.set(p.x, groundH(p.x,p.z), p.z); root.lookAt(POS[i].x, root.position.y, POS[i].z); scene.add(root);
-  root.scale.setScalar(1.05); root.updateMatrixWorld();
-  const cells = [[-.5,-.5],[.5,-.5],[-.5,.5],[.5,.5]];
-  for (const [cx, cz] of cells){
-    const sides = [];
-    if (cx < 0) sides.push([-1,0]); else sides.push([1,0]);
-    if (cz < 0) sides.push([0,-1]); else sides.push([0,1]);
-    for (const [dx, dz] of sides){
-      let piece = 't_wall-window-shutters';
-      if (dz > 0) piece = cx > 0 ? 't_wall-door' : 't_wall-window-glass';
-      const local = new THREE.Matrix4().compose(new THREE.Vector3(cx, 0, cz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(-dz, dx), 0)), new THREE.Vector3(1,1,1));
-      const w = new THREE.Matrix4().multiplyMatrices(root.matrixWorld, local);
-      if (!batches.has(piece)) batches.set(piece, []); batches.get(piece).push(w);
-    }
-  }
-  const roofMat = toon(gym.c);
-  const roof = cloneProp('t_roof-point', roofMat); roof.position.set(0, 1, 0); roof.scale.set(2.05, 1.5, 2.05); root.add(roof);
-  const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), toon('#ffffff', {emissive:gym.c, emissiveIntensity:.4})); cap.position.set(0, 1.86, 0); root.add(cap);
-  const sign = new THREE.Mesh(new THREE.CircleGeometry(0.34, 32), new THREE.MeshLambertMaterial({map:iconTex(gym.type, gym.c)}));
-  sign.position.set(0, 1.42, 1.08); sign.rotation.x = -0.35; root.add(sign);
-  const signBack = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.06, 32), toon('#fff8e6')); signBack.rotation.x = Math.PI/2 - 0.35; signBack.position.set(0, 1.41, 1.05); root.add(signBack);
-  claim(p.x, p.z, 1.8);
+  const white = toon('#f7f4ec'), col = toon(gym.c), dark = toon('#2a2733');
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.2, .95, 40), white); body.position.y = .475; body.castShadow = body.receiveShadow = true; root.add(body);
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(1.32, 1.38, .14, 40), toon('#d9d4c6')); foot.position.y = .07; foot.receiveShadow = true; root.add(foot);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(1.135, 1.135, .16, 40, 1, true), col); band.position.y = .78; root.add(band);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1.14, 40, 16, 0, Math.PI*2, 0, Math.PI/2), col); dome.position.y = .95; dome.scale.y = .78; dome.castShadow = true; root.add(dome);
+  for (let k = 0; k < 4; k++){ const rib = new THREE.Mesh(new THREE.TorusGeometry(1.15, .035, 6, 40, Math.PI), white); rib.position.y = .95; rib.scale.y = .78; rib.rotation.y = k*Math.PI/4; root.add(rib); }
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(.22, .28, .16, 20), white); crown.position.y = 1.86; root.add(crown);
+  // 정문
+  const door = new THREE.Mesh(new THREE.BoxGeometry(.56, .62, .1), dark); door.position.set(0, .31, 1.14); root.add(door);
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(.3, .07, 8, 20, Math.PI), col); arch.position.set(0, .62, 1.17); root.add(arch);
+  for (const x of [-.3, .3]){ const post = new THREE.Mesh(new THREE.BoxGeometry(.1, .62, .14), col); post.position.set(x, .31, 1.17); root.add(post); }
+  const step = new THREE.Mesh(new THREE.BoxGeometry(.8, .08, .3), toon('#d9d4c6')); step.position.set(0, .04, 1.3); root.add(step);
+  const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.17, 0), toon('#ffffff', {emissive:gym.c, emissiveIntensity:.45})); cap.position.set(0, 2.18, 0); root.add(cap);
+  const sign = new THREE.Mesh(new THREE.CircleGeometry(0.3, 32), new THREE.MeshLambertMaterial({map:iconTex(gym.type, gym.c)}));
+  sign.position.set(0, 1.12, 1.0); sign.rotation.x = -0.5; root.add(sign);
+  const signBack = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.06, 32), white); signBack.rotation.x = Math.PI/2 - 0.5; signBack.position.set(0, 1.11, .97); root.add(signBack);
+  // 양쪽 깃발
+  for (const x of [-1.25, 1.25]){ const pole = new THREE.Mesh(new THREE.CylinderGeometry(.03, .035, 1.7, 8), white); pole.position.set(x, .85, .75); root.add(pole);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(.42, .26), new THREE.MeshLambertMaterial({color:gym.c, side:THREE.DoubleSide})); flag.position.set(x + (x > 0 ? .21 : -.21), 1.55, .75); root.add(flag); flags.push(flag); }
+  claim(p.x, p.z, 1.9);
+  const roof = dome;
   gyms[i] = {root, roof, cap, sign};
 }
-
+const flags = [];
 /* 활성 체육관 빛기둥 */
 const beamMat = new THREE.ShaderMaterial({transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide,
   uniforms:{c:{value:new THREE.Color('#fff2a0')}, t:{value:0}},
@@ -339,5 +340,6 @@ export function updateWorld(dt, time){
     for (const s of beam.userData.sparks){ const u = (s.userData.o + time*0.25) % 1; const a = s.userData.o*40 + time; s.position.set(Math.cos(a)*0.8, u*6, Math.sin(a)*0.8); s.scale.setScalar(1 - u); }
   }
   for (const i in gyms){ gyms[i].cap.rotation.y += dt*1.5; }
+  flags.forEach((f, k) => { f.rotation.y = Math.sin(time*3 + k)*.35; });
   for (const t of tiles){ if (t.bounce !== undefined){ t.bounce += dt; const k = Math.max(0, 1 - t.bounce*4), d = Math.sin(t.bounce*25)*0.05*k; t.base.position.y = t.y - 0.17 - d; t.top.position.y = t.y + 0.006 - d; if (k <= 0) t.bounce = undefined; } }
 }
