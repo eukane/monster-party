@@ -75,7 +75,7 @@ export function setupLobby(G){
     const i = seats().findIndex(s => s && s.cid === cid);
     if (i < 0){ Net.sendTo(cid, {t:'full', started:true}); return; }
     seats()[i].name = name; rejoin.add(cid);
-    Net.sendTo(cid, {t:'wait', resume:!!resumeSave});
+    Net.sendTo(cid, {t:'wait', resume:!!resumeSave, seats:seats(), turn:G.state ? G.state.turn : 1, turns});
     renderSeats();
   });
   Net.on('sit', (m, from) => {
@@ -153,7 +153,8 @@ export function setupLobby(G){
   Net.on('seats', m => { if (Net.mode !== 'guest') return; Net.seats = m.seats; G.seatsChanged(); });
   Net.on('snap', m => { if (Net.mode !== 'guest') return; Net.seats = m.seats; started = true; $('lbNote').textContent = '시작해요!'; G.begin(m.snap); });
   Net.on('full', m => { err(m.started ? '이미 시작한 게임이라 들어갈 자리가 없어요.' : '방이 꽉 찼어요 (4명).'); $('lbNote').textContent = ''; });
-  Net.on('wait', m => { started = true; $('lbNote').textContent = m.resume ? '방장이 「이어하기 시작」을 누르면 이어서 해요.' : '게임이 진행 중이에요. 다음 차례가 시작될 때 합류해요. 그동안은 CPU가 대신하고 있어요.'; });
+  Net.on('wait', m => { started = true; if (m.seats) Net.seats = m.seats; if (m.turns) turns = m.turns; renderSeats();
+    $('lbNote').textContent = m.resume ? '방장이 「이어하기 시작」을 누르면 이어서 해요.' : `게임 진행 중 (${m.turn}/${m.turns}턴). 지금 차례가 끝나면 바로 내 자리로 돌아가요. 그동안은 CPU가 대신해요.`; });
   let lastMsg = performance.now();
   for (const t of ['ping','d','mp','in','seats','snap','lobby']) Net.on(t, () => { lastMsg = performance.now(); });
   function watchdog(){
