@@ -47,6 +47,8 @@ export class Actor {
     }
     this.mixer = new THREE.AnimationMixer(model); this.acts = {};
     for (const c of gltf.animations) this.acts[c.name] = this.mixer.clipAction(c);
+    // 떠다니는·헤엄치는 포켓몬은 대기/걷기 동작 이름이 다르다
+    for (const [k, alts] of [['idle', ['flyidle', 'swimidle', 'battleidle']], ['walk', ['flywalk', 'swimwalk']]]) if (!this.acts[k]) for (const a of alts) if (this.acts[a]){ this.acts[k] = this.acts[a]; break; }
     if (this.acts.walk) this.acts.walk.timeScale = 1.35;
     this.now = null; this.after = null;
     this.mixer.addEventListener('finished', e => { if (e.action === this.acts[this.now] && this.after) this.play(this.after); });

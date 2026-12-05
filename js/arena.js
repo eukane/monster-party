@@ -11,6 +11,15 @@ const THEME = {
   에스퍼:{sky:['#1b1238','#4a2a6e'], ground:'#2a1d47', field:'#3a2a5c', line:'#ff8ccf', wall:'#2a1d47', accent:'#e64a70', fog:'#2a1b44', sun:'#f0d8ff', hemi:['#d8c0ff','#2a1d3a'], amb:{c0:'#ffd6f0', c1:'#c78bff', rise:.15}},
   불꽃:{sky:['#2a0f0a','#7a2b14'], ground:'#3a2620', field:'#5a3a2e', line:'#ffb36b', wall:'#2e1a14', accent:'#ee6a1f', fog:'#4a1e12', sun:'#ffd2a0', hemi:['#ffc9a0','#3a1a10'], amb:{c0:'#fff0a0', c1:'#ff4a12', rise:1.1}},
   바위:{sky:['#f5d7a0','#fff2d8'], ground:'#cdb789', field:'#d9c79c', line:'#ffffff', wall:'#a8955a', accent:'#a8955a', fog:'#f0dfb8', sun:'#fff0d0', hemi:['#fff6e6','#9c8460'], amb:{c0:'#f5e6c0', c1:'#c9b07a', rise:.2, smoke:true}},
+  땅:{sky:['#f2c98a','#fff0d6'], ground:'#b8925a', field:'#cfa86e', line:'#fff6e0', wall:'#8a6a3a', accent:'#c9a650', fog:'#ecd2a6', sun:'#fff0d0', hemi:['#fff6e6','#8a6a40'], amb:{c0:'#f2dcb0', c1:'#b8925a', rise:.15, smoke:true}},
+  독:{sky:['#2a1438','#5a2a6e'], ground:'#3a2448', field:'#4a2e5c', line:'#d98cff', wall:'#2e1a3a', accent:'#a33ea1', fog:'#3a1e48', sun:'#f0d8ff', hemi:['#e0c0ff','#2a1a3a'], amb:{c0:'#e8b8ff', c1:'#a33ea1', rise:.35}},
+  비행:{sky:['#7fc8ff','#f2fbff'], ground:'#cfe8f5', field:'#e8f5fb', line:'#5a8fe0', wall:'#8fb8e0', accent:'#8f7fe0', fog:'#dff2ff', sun:'#ffffff', hemi:['#ffffff','#9fc0e0'], amb:{c0:'#ffffff', c1:'#cfe4ff', rise:.6}},
+  벌레:{sky:['#c8e89a','#f4fbe0'], ground:'#7aa83a', field:'#9cc55a', line:'#f6ffd0', wall:'#5a7f2a', accent:'#a6b91a', fog:'#dcefb8', sun:'#fff6d0', hemi:['#f6ffe6','#5a7a3a'], amb:{c0:'#fffbd0', c1:'#c6e05a', rise:.25}},
+  노말:{sky:['#ffd6e6','#fff6fa'], ground:'#e8d8c8', field:'#f6ece2', line:'#e86aa0', wall:'#d8b8c8', accent:'#e86aa0', fog:'#fbe8f0', sun:'#fff6f0', hemi:['#ffffff','#c8a8b8'], amb:{c0:'#ffffff', c1:'#ffb8d6', rise:.3}},
+  고스트:{sky:['#0e0a20','#2e1e4e'], ground:'#1e1830', field:'#2a2140', line:'#a88cff', wall:'#1a1428', accent:'#735797', fog:'#1a1432', sun:'#c8b8ff', hemi:['#b8a8ff','#1a1428'], amb:{c0:'#d8c8ff', c1:'#6a4ab8', rise:.4}},
+  격투:{sky:['#f5b37a','#ffe6cc'], ground:'#a8704a', field:'#c98f62', line:'#ffffff', wall:'#7a4a2a', accent:'#c22e28', fog:'#f2cfa8', sun:'#fff0d0', hemi:['#fff2e0','#8a5a3a'], amb:{c0:'#ffe6c0', c1:'#e06a3a', rise:.2}},
+  강철:{sky:['#9fb0c4','#e6ecf2'], ground:'#8e98a6', field:'#b4bcc8', line:'#ffffff', wall:'#5e6876', accent:'#8f8fae', fog:'#d0d8e2', sun:'#ffffff', hemi:['#f0f4ff','#5e6876'], amb:{c0:'#ffffff', c1:'#c0c8d8', rise:.2}},
+  얼음:{sky:['#9fdcf5','#f2fbff'], ground:'#e2f2f8', field:'#d6eef7', line:'#4aa8d8', wall:'#9cc8dc', accent:'#76cfd0', fog:'#e6f6fc', sun:'#ffffff', hemi:['#ffffff','#9fc8d8'], amb:{c0:'#ffffff', c1:'#bfeaff', rise:-.35}},
   드래곤:{sky:['#140f26','#3a2a66'], ground:'#26203a', field:'#332b4c', line:'#b9a2ff', wall:'#1e1830', accent:'#5d4dd6', fog:'#1e1838', sun:'#d8ccff', hemi:['#c8b8ff','#201a30'], amb:{c0:'#d9ccff', c1:'#6f35fc', rise:.3}}
 };
 export const ME = new THREE.Vector3(0, 0, 2.4), FOE = new THREE.Vector3(0, 0, -2.4);

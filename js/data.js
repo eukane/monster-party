@@ -52,6 +52,7 @@ export const POOLS = [
   {common:['diglett','geodude','machop'], rare:['litleo','haunter'], rareRate:.22},
   {common:['flabebe','bellsprout','geodude'], rare:['dratini','jynx','bergmite','clefairy','inkay'], rareRate:.45}
 ];
+export const NIGHT_POOLS = []; // 밤에 나오는 포켓몬(낮밤이 있는 지방만)
 export const LEGENDS = ['articuno','zapdos','moltres','mewtwo','xerneas','yveltal','zygarde_50'];
 export const MAXTURN = 15;
 // 기본 자세와 대기 동작의 키 차이가 큰 모델 보정(대기 때 몸을 웅크리는 미뇽 등)

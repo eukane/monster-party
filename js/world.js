@@ -26,14 +26,14 @@ function toonFrom(m){
 }
 
 /* ---------- 빛과 하늘 ---------- */
-scene.add(new THREE.HemisphereLight('#f6fbff', '#7a9a62', 1.0));
+const hemi = new THREE.HemisphereLight('#f6fbff', '#7a9a62', 1.0); scene.add(hemi);
 export const sun = new THREE.DirectionalLight('#fff0d4', 2.0);
 sun.position.set(16, 30, 10); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 Object.assign(sun.shadow.camera, {left:-30, right:30, top:30, bottom:-30, near:1, far:110});
 scene.add(sun);
 {
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
+  var sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
     side:THREE.BackSide, depthWrite:false, fog:false,
     uniforms:{top:{value:new THREE.Color('#3f9be0')}, mid:{value:new THREE.Color('#9fd8fb')}, bot:{value:new THREE.Color('#e9f8ff')}},
     vertexShader:'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -60,6 +60,31 @@ const clouds = [];
     g.userData.a = a; g.userData.r = r; scene.add(g); clouds.push(g);
   }
 }
+
+/* ---------- 낮과 밤 ---------- */
+const DAY = {hs:'#f6fbff', hg:'#7a9a62', hi:1.0, sc:'#fff0d4', si:2.0, top:'#3f9be0', mid:'#9fd8fb', bot:'#e9f8ff', fog:'#cdeefc', sea:'#2a9fe0', exp:1.0};
+const NIGHT = {hs:'#8a9ae0', hg:'#283048', hi:.58, sc:'#b4c4ff', si:.75, top:'#060b24', mid:'#16224e', bot:'#34446e', fog:'#1a244a', sea:'#10345e', exp:1.05};
+const stars = (() => { const n = 700, pos = []; for (let k = 0; k < n; k++){ const a = Math.random()*Math.PI*2, e = .12 + Math.random()*1.3, r = 360; pos.push(Math.cos(a)*Math.cos(e)*r, Math.sin(e)*r, Math.sin(a)*Math.cos(e)*r); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const m = new THREE.Points(g, new THREE.PointsMaterial({color:'#ffffff', size:1.6, sizeAttenuation:false, transparent:true, opacity:0, fog:false, depthWrite:false})); m.visible = false; scene.add(m); return m; })();
+const moon = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 16), new THREE.MeshBasicMaterial({color:'#fff6d8', fog:false, transparent:true, opacity:0})); moon.position.set(-120, 170, -220); moon.visible = false; scene.add(moon);
+const nightHooks = []; let nightK = 0;
+const C1 = new THREE.Color(), C2 = new THREE.Color();
+const mix = (a, b, k) => C1.set(a).lerp(C2.set(b), k);
+export function setNight(k){
+  if (Math.abs(k - nightK) < 1e-3 && k !== 0 && k !== 1) return; nightK = k;
+  hemi.color.copy(mix(DAY.hs, NIGHT.hs, k)); hemi.groundColor.copy(mix(DAY.hg, NIGHT.hg, k)); hemi.intensity = THREE.MathUtils.lerp(DAY.hi, NIGHT.hi, k);
+  sun.color.copy(mix(DAY.sc, NIGHT.sc, k)); sun.intensity = THREE.MathUtils.lerp(DAY.si, NIGHT.si, k);
+  const u = sky.material.uniforms; u.top.value.copy(mix(DAY.top, NIGHT.top, k)); u.mid.value.copy(mix(DAY.mid, NIGHT.mid, k)); u.bot.value.copy(mix(DAY.bot, NIGHT.bot, k));
+  scene.fog.color.copy(mix(DAY.fog, NIGHT.fog, k)); seaMat.color.copy(mix(DAY.sea, NIGHT.sea, k));
+  stars.visible = moon.visible = k > .02; stars.material.opacity = k; moon.material.opacity = k;
+  for (const t of tiles) t.top.material.emissiveIntensity = .55*k;
+  for (const g of glows) g.material.opacity = g.userData.a*k; for (const f of nightHooks) f(k);
+}
+export const isNightNow = () => nightK;
+const glows = [];
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,240,190,1)'); gr.addColorStop(.35, 'rgba(255,200,110,.55)'); gr.addColorStop(1, 'rgba(255,170,60,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+function addGlow(x, y, z, size = 1.4, a = .9){ const m = new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false})); m.position.set(x, y, z); m.scale.setScalar(size); m.userData.a = a; root.add(m); glows.push(m); }
 
 /* ---------- 그림 텍스처 ---------- */
 export function iconTex(text, bg){
@@ -122,6 +147,7 @@ let root = null; // 말판 전체 묶음
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Sv = new THREE.Vector3(), P = new THREE.Vector3(), E = new THREE.Euler();
 function place(name, x, y, z, s = 1, ry = 0, sy){
   if (!templates[name]) return;
+  if (name === 't_lantern') addGlow(x, y + 1.05*s, z, 2.0*s);
   E.set(0, ry, 0); Q.setFromEuler(E); Sv.set(s, sy ?? s, s); P.set(x, y, z);
   if (!batches.has(name)) batches.set(name, []);
   batches.get(name).push(new THREE.Matrix4().compose(P, Q, Sv));
@@ -180,6 +206,7 @@ export function house(x, z, ry, {w = 2, d = 1, floors = 1, roof = '#d9443a', woo
   if (chimney){ const c = new THREE.Vector3(x0 + .2, 0, 0).applyEuler(new THREE.Euler(0, ry, 0)); place('t_chimney', x + c.x, y + floors + .2, z + c.z, 1, ry); }
   if (sign){ const sg = new THREE.Mesh(new THREE.PlaneGeometry(.9, .45), new THREE.MeshLambertMaterial({map:signTex(sign, signColor), transparent:true}));
     const off = new THREE.Vector3(0, 0, d/2 + .03).applyEuler(new THREE.Euler(0, ry, 0)); sg.position.set(x + off.x, y + floors - .2, z + off.z); sg.rotation.y = ry; root.add(sg); }
+  { const dl = new THREE.Vector3(0, 0, d/2 + .25).applyEuler(new THREE.Euler(0, ry, 0)); addGlow(x + dl.x, y + .85, z + dl.z, 1.1, .8); }
   claim(x, z, Math.max(w, d)*.62 + .2);
 }
 const signCache = new Map();
@@ -282,7 +309,7 @@ export function buildWorld(){
   if (!Object.keys(templates).length || !BOARD.def) return;
   if (root){ scene.remove(root); root.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); }
   const T0 = performance.now(); root = new THREE.Group(); scene.add(root); builtFor = BOARD.def.key;
-  tiles.length = 0; for (const k of Object.keys(gyms)) delete gyms[k]; flags.length = 0; deco.anim.length = 0; taken = []; rs = 20240607;
+  tiles.length = 0; glows.length = 0; nightHooks.length = 0; for (const k of Object.keys(gyms)) delete gyms[k]; flags.length = 0; deco.anim.length = 0; taken = []; rs = 20240607;
   const def = BOARD.def, S = sc();
   // 길 위 점들
   pathPts = []; landPts = [];
@@ -302,7 +329,7 @@ export function buildWorld(){
   {
     const geo = new THREE.PlaneGeometry(half*2, half*2, N, N); geo.rotateX(-Math.PI/2); geo.translate(cx, 0, cz);
     const pos = geo.attributes.position, col = [];
-    const cz5 = ZONES.map(z => new THREE.Color(z.g)), meadow = new THREE.Color('#8ccf5c'), sand = new THREE.Color('#f0dda2'), wet = new THREE.Color('#d6c08a'), rock = new THREE.Color('#9b8f82'), ash = new THREE.Color('#6b5a52'), tmp = new THREE.Color(), c = new THREE.Color();
+    const cz5 = ZONES.map(z => new THREE.Color(z.g)), meadow = new THREE.Color('#8ccf5c'), sand = new THREE.Color('#f0dda2'), wet = new THREE.Color('#d6c08a'), rock = new THREE.Color('#9b8f82'), ash = new THREE.Color('#6b5a52'), snowC = new THREE.Color('#f4f8fb'), tmp = new THREE.Color(), c = new THREE.Color();
     // 구역 색은 가까운 칸들의 가중 평균
     for (let k = 0; k < pos.count; k++){
       const x = pos.getX(k), z = pos.getZ(k), y = groundH(x, z);
@@ -310,7 +337,7 @@ export function buildWorld(){
       for (let i = 0; i < POS.length; i += 1){ const dx = x - POS[i].x, dz = z - POS[i].z, d2 = dx*dx + dz*dz; if (d2 > 90) continue; const w = Math.exp(-d2/14); ws += w; tmp.copy(cz5[zoneOf(i)]).multiplyScalar(w); c.add(tmp); }
       if (ws > 1e-4) c.multiplyScalar(1/ws); else c.copy(meadow);
       c.lerp(meadow, Math.max(0, .35 - ws*.5));
-      if (y > .9){ let rk = 0, ak = 0; for (const h of hillDefs){ const d = Math.hypot(x-h.x, z-h.z)/h.r; if (d < 1){ if (h.rock) rk = Math.max(rk, 1 - d); if (h.volcano) ak = Math.max(ak, 1 - d); } } c.lerp(rock, Math.min(1, rk*2.4)*SS(y, .9, 2.2)); c.lerp(ash, Math.min(1, ak*3)); }
+      if (y > .9){ let rk = 0, ak = 0; for (const h of hillDefs){ const d = Math.hypot(x-h.x, z-h.z)/h.r; if (d < 1){ if (h.rock) rk = Math.max(rk, 1 - d); if (h.volcano) ak = Math.max(ak, 1 - d); } } c.lerp(rock, Math.min(1, rk*2.4)*SS(y, .9, 2.2)); c.lerp(ash, Math.min(1, ak*3)); for (const h of hillDefs) if (h.snow){ const d = Math.hypot(x-h.x, z-h.z)/h.r; if (d < 1) c.lerp(snowC, SS(y, 1.6, 3.2)); } }
       c.lerp(sand, SS(y, .05, -.35)); if (y < -.45) c.copy(wet);
       c.offsetHSL(0, 0, (vnoise(x*.7 + 9, z*.7) - .5)*.08);
       pos.setY(k, y); col.push(c.r, c.g, c.b);
@@ -327,6 +354,7 @@ export function buildWorld(){
   towns();
   nature();
   flushBatches();
+  setNight(nightK);
 }
 
 /* 흙길: 길 띠(테두리 + 본바닥) / 바닷길: 나무 데크 */
@@ -400,7 +428,7 @@ function buildTiles(){
     const k = KINDS[i], gym = GYM[i], color = gym ? gym.c : KIND[k].c;
     const y = TILE_Y;
     const base = new THREE.Mesh(baseGeo, rim); base.position.copy(POS[i]).setY(y - .08); base.castShadow = false; base.receiveShadow = true; root.add(base);
-    const top = new THREE.Mesh(topGeo, new THREE.MeshLambertMaterial({map:iconTex(gym ? gym.type : KIND[k].t, color)}));
+    const tex = iconTex(gym ? gym.type : KIND[k].t, color); const top = new THREE.Mesh(topGeo, new THREE.MeshLambertMaterial({map:tex, emissiveMap:tex, emissive:'#ffffff', emissiveIntensity:0}));
     top.rotation.set(-Math.PI/2, 0, 0); top.position.copy(POS[i]).setY(y + .004); top.receiveShadow = true; root.add(top);
     tiles.push({base, top, y});
   }
@@ -449,7 +477,7 @@ function nature(){
     const x = b.x0 - pad + rnd()*(b.x1 - b.x0 + pad*2), z = b.z0 - pad + rnd()*(b.z1 - b.z0 + pad*2);
     const y = groundH(x, z); if (y < SEA_Y + .2) continue;
     const pd = nearPath(x, z); if (pd < 1.8) continue;
-    const Z = ZP[nearestZone(x, z)];
+    const Z = (BOARD.def.nature || ZP)[nearestZone(x, z)];
     if (rnd() > Z.dens*SS(pd, 1.8, 5)) continue;
     const onHill = y > 1.4;
     const big = rnd() < (pd > 5 ? .62 : .4);
@@ -469,7 +497,7 @@ function nature(){
 
 // 지방 장식 함수에 넘기는 도구
 const api = {
-  get root(){ return root; }, THREE, toon, place, placeM, prop:cloneProp, house, groundH, isWater, free, claim, nearPath, rnd:() => rnd(), pick, S:() => sc(), POS, OUT, iconTex, signTex, anim:deco.anim, SEA_Y, get edges(){ return BOARD.edges; }
+  get root(){ return root; }, THREE, toon, place, placeM, prop:cloneProp, house, groundH, isWater, free, claim, nearPath, rnd:() => rnd(), pick, S:() => sc(), POS, OUT, iconTex, signTex, anim:deco.anim, night:nightHooks, SEA_Y, get edges(){ return BOARD.edges; }
 };
 
 /* ---------- 매 프레임 ---------- */

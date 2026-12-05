@@ -2,7 +2,7 @@
 // 온라인: 모든 기기가 같은 시드로 같은 계산을 하고, 고르는 순간(decide)만 그 자리 주인이 정해 모두에게 전한다.
 import * as THREE from 'three';
 import {KIND, GYM, GYM_NODES, BATTLE, KINDS, NEXT, POS, BOARD, ZONE_OF, TILE_Y, PLAYERS, MON, RARITY, MAXTURN, TYPE_COLOR, zoneOf, LINES, EXP_NEED, EVO_PTS, STAGE_H, ITEMS, BAG_MAX, AWARDS, BONUS_PTS} from './data.js';
-import {renderer, scene, cam, tiles, outward, setActiveGym, loadEnvironment, updateWorld, gyms, beam, toon, refreshGyms, buildWorld, builtBoard, groundH} from './world.js';
+import {renderer, scene, cam, tiles, outward, setActiveGym, loadEnvironment, updateWorld, gyms, beam, toon, refreshGyms, buildWorld, builtBoard, groundH, setNight} from './world.js';
 import {edgeFrom} from './board.js';
 import {Actor, fetchMon, fetchMonSafe} from './pieces.js';
 import {popText, coinBurst, shards, sparkles, updateFx, textSprite} from './fx.js';
@@ -43,13 +43,14 @@ G.mine = seat => seat === 'host' ? Net.isHostSide() : Net.isLocal(seat);
 // 같은 시드와 자리 정보로 모든 기기가 똑같은 새 판을 만든다
 function newState(seed, turns, region = 'kanto'){
   RNG.seed(seed);
-  const st = {turn:1, cur:0, turns, region, snorlax:(BOARD.def.gates || [])[0] ? BOARD.def.gates[0].key : null, busy:false, moving:false, branch:false, branchAt:null, activeGym:null, lastGame:null, dice2:false, bossNext:null,
+  const st = {turn:1, cur:0, turns, region, snorlax:(BOARD.def.gates || [])[0] ? BOARD.def.gates[0].key : null, night:false, busy:false, moving:false, branch:false, branchAt:null, activeGym:null, lastGame:null, dice2:false, bossNext:null,
     players:PLAYERS.map((p, i) => ({...p, i, name:seatName(i), node:0, coins:10, badges:0, dex:[], stage:0, exp:START_XP, items:[], bonus:0, stats:{mini:0, catch:0, red:0, spent:0, steps:0, super:0, join:0}})),
     slime:{}};
   const pool = [...AWARDS]; st.awards = []; while (st.awards.length < 3) st.awards.push(pool.splice(rint(pool.length), 1)[0]);
   const tg = +(QS.get('g') || 0); st.activeGym = GYM[tg] ? tg : rpick(GYM_NODES);
   if (QS.get('n')) QS.get('n').split(',').map(Number).forEach((v, i) => { if (st.players[i]) st.players[i].node = v; });
   if (QS.get('snor')) st.snorlax = QS.get('snor');
+  if (QS.get('night')) st.night = true;
   if (QS.get('dex')) st.players.forEach((p, i) => p.dex.push({id:['pidgey','poliwag','geodude','flabebe'][i], r:'common'}));
   return st;
 }
@@ -96,7 +97,7 @@ function camGoal(){
   const st = S(), portrait = innerWidth < innerHeight*0.9;
   if (G.camFocus) return G.camFocus;
   if (G.overview || !st){ const b = BOARD.bounds || {x0:-18, x1:18, z0:-18, z1:18, cx:0, cz:0}, v = THREE.MathUtils.degToRad(cam.fov)/2, hf = Math.atan(Math.tan(v)*cam.aspect);
-    const d = Math.max((b.x1 - b.x0)/2 + 5.5, 0)/Math.tan(hf)*1.06 + 2, d2 = ((b.z1 - b.z0)/2 + 5)*.8/Math.tan(v); const dd = Math.max(d, d2); const at = new THREE.Vector3(b.cx, 0, b.cz + 1); return {at, pos:new THREE.Vector3(0, .92, .4).normalize().multiplyScalar(dd).add(at)}; }
+    const d = ((b.x1 - b.x0)/2 + 5.5)*(cam.aspect < .8 ? .8 : 1)/Math.tan(hf)*1.06 + 2, d2 = ((b.z1 - b.z0)/2 + 5)*.8/Math.tan(v); const dd = Math.max(d, d2); const at = new THREE.Vector3(b.cx, 0, b.cz + 1); return {at, pos:new THREE.Vector3(0, .92, .4).normalize().multiplyScalar(dd).add(at)}; }
   const a = G.actors[st.cur]; const at = st.branchAt ? st.branchAt.clone() : (a ? a.wrap.position.clone() : POS[0].clone());
   const inward = new THREE.Vector3(0, 0, 1); // 마리오 파티처럼 늘 남쪽에서 비스듬히 내려다본다
   let back = portrait ? 9.5 : 8.4, up = portrait ? 11 : 8; if (st.branch){ back *= .7; up *= 1.45; }
@@ -392,6 +393,30 @@ function putSnorlax(key){
   for (let k = 0; k < 3; k++){ const z = textSprite('Z', '#ffffff', '#3a5fb0', .5 + k*.12); z.userData.k = k; zzz.push(z); scene.add(z); }
 }
 G.tick.push((dt, time) => { if (!snorlax || !snorlax.wrap.visible) return; const p = snorlax.wrap.position; zzz.forEach(z => { const u = (time*.35 + z.userData.k/3) % 1; z.position.set(p.x + .5 + u*.8, p.y + 2.2 + u*1.6, p.z); z.material.opacity = 1 - u; }); });
+/* 말판 위에 사는 포켓몬(빨간 갸라도스, 칠색조 등) */
+let boardActors = [];
+async function setupBoardActors(){
+  for (const b of boardActors){ scene.remove(b.a.wrap); G.tick.splice(G.tick.indexOf(b.tick), 1); } boardActors = [];
+  const S = BOARD.def.scale || 1;
+  for (const d of BOARD.def.actors || []){
+    const gl = await fetchMonSafe(d.file); const a = new Actor(gl, d.h || 2);
+    if (d.red) a.model.traverse(o => { if (o.isMesh && o.material && o.material.color) o.material.color.set('#ff7a6a'); });
+    const cx = d.at[0]*S, cz = d.at[1]*S; scene.add(a.wrap);
+    const b = {a, d, t:0};
+    b.tick = (dt, time) => {
+      b.t += dt; a.update(dt);
+      if (d.motion === 'circle'){ const ang = time*.45, r = (d.r || 3)*S; a.wrap.position.set(cx + Math.cos(ang)*r, (d.y || 8) + Math.sin(time*1.3)*.3, cz + Math.sin(ang)*r); a.wrap.rotation.y = -ang; if (a.now !== 'walk') a.play('walk'); }
+      else if (d.motion === 'leap'){ const P = 7, u = (b.t % P)/P; const k = Math.max(0, (u - .7)/.3);
+        a.wrap.position.set(cx + Math.sin(time*.3)*1.2, -1.2 + Math.sin(k*Math.PI)*3.4 + (k > 0 ? 0 : Math.sin(time*2)*.05), cz + Math.cos(time*.3)*1.2);
+        a.wrap.rotation.set(k > 0 ? (k - .5)*1.6 : 0, time*.3 + Math.PI/2, 0);
+        if (k > 0 && !b.sp){ b.sp = 1; bfx.emit({at:a.wrap.position.clone().setY(-.3), n:26, spread:1.8, v:new THREE.Vector3(0, 3, 0), life:.8, grav:8, c0:'#ffffff', c1:'#8fd0ff', s0:.25, s1:.08}); }
+        if (k === 0) b.sp = 0; }
+    };
+    G.tick.push(b.tick); boardActors.push(b);
+  }
+}
+let nightK = 0;
+G.tick.push(dt => { const want = S() && S().night ? 1 : 0; if (Math.abs(want - nightK) > 1e-3){ nightK += Math.sign(want - nightK)*Math.min(Math.abs(want - nightK), dt*.6); setNight(nightK); } });
 async function flute(pl){
   const st = S(), keys = Object.keys(BOARD.gates || {}); if (!keys.length || !snorlax){ say('조용한 피리 소리만 울려 퍼졌어요.'); await wait(900); return; }
   const from = st.snorlax, to = keys[(keys.indexOf(from) + 1) % keys.length], A = gateSpot(from), B = gateSpot(to);
@@ -614,6 +639,9 @@ async function playerTurn(token){
     if (st.turn > MAXT) return 'end';
     drawPlayers();
     await banner(`${st.turn}턴`, '#1b4f7a');
+    if (BOARD.def.nightCycle && (st.turn - 1) % 3 === 0){ st.night = !st.night; G.overview = true; await wait(1400);
+      await banner(st.night ? '밤이 되었어요' : '아침이 밝았어요', st.night ? '#3b4a9a' : '#f2a400', 1500);
+      say(st.night ? '밤에는 풀숲에서 다른 포켓몬이 나와요!' : '낮이 되어 낮에 사는 포켓몬이 돌아왔어요.'); await wait(1600); G.overview = false; }
     if (st.turn === MAXT - 2) await banner('결승 축제! 전설 확률 UP', '#d4380d', 1400);
   }
   return 'next';
@@ -716,7 +744,7 @@ G.begin = async snap => {
   G.evoQueue = []; G.overview = false; G.camFocus = null;
   await ready;
   if (builtBoard() !== currentRegion()){ buildWorld(); G.calcZC(); }
-  await setupSnorlax();
+  await setupSnorlax(); await setupBoardActors();
   for (const pl of S().players) pl.name = pl.name || seatName(pl.i);
   await syncActors(); drawSlime(); $('regionTitle').textContent = `몬스터 파티 · ${REGIONS[S().region || 'kanto'].name}`;
   placeAll(); setActiveGym(S().activeGym); drawPlayers();
@@ -734,7 +762,7 @@ G.begin = async snap => {
       const seed = await finish();
       if (token !== loopToken) return;
       { const pool = Object.keys(REGIONS); RNG.seed(seed); const rg = rpick(pool); applyRegion(rg); G.state = newState(seed, MAXT, rg); }
-      if (builtBoard() !== currentRegion()){ buildWorld(); G.calcZC(); } await setupSnorlax(); drawSlime(); await syncActors(); placeAll(); setActiveGym(S().activeGym); drawPlayers();
+      if (builtBoard() !== currentRegion()){ buildWorld(); G.calcZC(); } await setupSnorlax(); await setupBoardActors(); drawSlime(); await syncActors(); placeAll(); setActiveGym(S().activeGym); drawPlayers();
       Sound.music('bgm_board'); say('새 판 시작!'); await revealRegion();
     }
   }
