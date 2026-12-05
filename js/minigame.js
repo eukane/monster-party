@@ -22,6 +22,8 @@ Net.on('mp', (m, from) => {
 const GAMES = {
   signal:{title:'신호 참기', rules:'알통몬이 <b>주먹을 내지르며 「지금!」</b>이 뜨면 자기 버튼을 가장 빨리 누르세요.<br>먼저 누르면 <b>실격</b>! 가짜 동작에 속지 마세요.', ref:true, play:playSignal},
   race:{title:'연타 레이스', rules:'자기 버튼을 <b>마구 연타</b>해서 결승선까지 먼저 달려오세요!<br>제한 시간 9초.', play:playRace},
+  rope:{title:'줄넘기 서바이벌', rules:'알통몬 둘이 돌리는 줄이 <b>발밑을 지나갈 때 버튼을 눌러 점프</b>!<br>줄은 점점 빨라져요. 걸리면 탈락, 마지막까지 남으면 1등!', play:playRope},
+  sumo:{title:'스모 밀어내기', rules:'포켓몬이 빙글빙글 돌며 방향을 바꿔요. <b>상대를 향할 때 버튼을 눌러 돌진!</b><br>씨름판 밖으로 밀려나면 탈락. 30초 동안 버티거나 마지막까지 남으세요.', play:playSumo},
   timer:{title:'3초 맞추기', rules:'「시작!」부터 <b>정확히 3초</b>가 됐다고 생각할 때 버튼을 누르세요.<br>숫자는 1초 뒤에 사라져요. 3초에 가장 가까운 사람이 이겨요.', play:playTimer},
   tug:{title:'말썽단 줄다리기', boss:true, rules:'<b>두목 혼자 vs 나머지 셋!</b> 자기 버튼을 연타해서 줄을 끌어오세요.<br>두목은 한 번 누를 때 3배로 당겨요. 10초 안에 깃발을 자기 쪽 선까지!', play:playTug}
 };
@@ -139,7 +141,7 @@ export async function runMinigame(G){
 }
 function pickGame(st){
   const q = new URLSearchParams(location.search).get('mg');
-  const opts = ['signal','race','timer'].filter(k => k !== st.lastGame);
+  const opts = ['signal','race','timer','rope','sumo'].filter(k => k !== st.lastGame);
   const k = opts[rint(opts.length)];
   if (q && GAMES[q] && !GAMES[q].boss) return q;
   return k;
@@ -312,4 +314,124 @@ async function playTug(c){
   c.label(boss, `${press[boss]}번 당김`); team.forEach(i => c.label(i, `${press[i]}번 당김`));
   await wait(400);
   return {bossWin, press};
+}
+
+
+/* ---------- 줄넘기 서바이벌 ----------
+   줄의 각도는 시작부터 흐른 시간만으로 정해져서 모든 기기가 같다. 걸렸는지는 각자 기기에서 판정해 보낸다 */
+async function playRope(c){
+  const {G, btns, view, resize, V, fx} = c;
+  const X = [-1.8, -.6, .6, 1.8], AX = 4.3, HY = 1.25, AMP = .98;
+  view.at.set(0, 1.0, 0); view.w = 8.4; view.y = .22; resize();
+  G.actors.forEach((a, k) => { a.wrap.position.set(X[k], .41, 0); a.wrap.rotation.y = 0; a.play('idle'); });
+  // 줄 돌리는 알통몬 둘
+  const turners = [];
+  for (const s of [-1, 1]){ const m = new Actor(await fetchMonSafe('machop'), 1.5); m.wrap.position.set(s*(AX + .45), .41, 0); m.wrap.rotation.y = -s*Math.PI/2; c.extra.add(m.wrap); turners.push(m); c.ticks.push(dt => m.update(dt)); }
+  const ropeMat = new THREE.MeshToonMaterial({color:'#ff5a7a'}); let rope = null;
+  const drawRope = th => { if (rope){ c.extra.remove(rope); rope.geometry.dispose(); }
+    const pts = []; for (let k = 0; k <= 24; k++){ const u = k/24, a = Math.sin(u*Math.PI)*AMP; pts.push(new THREE.Vector3(-AX + u*2*AX, HY + Math.cos(th)*a, Math.sin(th)*a)); }
+    rope = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, .045, 6), ropeMat); rope.castShadow = true; c.extra.add(rope); };
+  drawRope(0);
+  const out = [null, null, null, null], js = [-9, -9, -9, -9];
+  btns.forEach((b, i) => c.label(i, '줄이 오면 점프!'));
+  let T = 0, th = 0, pass = 0, live = false;
+  const omega = t => Math.min(7.2, 2.5 + t*.17);
+  const airborne = i => { const d = T - js[i]; return d > .05 && d < .5; };
+  const jump = i => { js[i] = T; const a = G.actors[i]; a.play(a.has('glad') ? 'glad' : 'attack', true); Sound.play('step1', {vol:.4, rate:1.3}); fx.emit({at:a.wrap.position.clone().setY(.45), n:4, spread:.8, life:.5, smoke:true, c0:'#ffffff', c1:'#e8e0d0', s0:.2, s1:.45, a:.5}); };
+  const knock = (i, n) => { if (out[i] != null) return; out[i] = n; const a = G.actors[i]; a.play('damage', true); btns[i].classList.add('out'); c.label(i, `탈락 (${n}번째 줄)`); Sound.play('falsestart');
+    fx.emit({at:a.wrap.position.clone().setY(.6), n:14, spread:1.5, life:.7, smoke:true, c0:'#ffffff', c1:'#c8c0b0', s0:.3, s1:.8, a:.6}); fx.shakeIt(.1, .2);
+    const p0 = a.wrap.position.clone(); const t1 = performance.now(); const f = () => { const u = Math.min(1, (performance.now() - t1)/500); a.wrap.position.set(p0.x, .41 + Math.sin(u*Math.PI)*.4, p0.z - u*.9); if (u < 1) requestAnimationFrame(f); }; f(); };
+  c.onPress((i, v) => {
+    if (out[i] != null) return;
+    if (v === undefined){ if (!live || T - js[i] < .56) return; v = {j:1}; jump(i); return v; }
+    if (v.j && T - js[i] >= .3) jump(i);
+    if (v.out) knock(i, v.out);
+  });
+  // CPU: 다음 줄이 올 시간을 보고 점프 (빨라질수록 실수)
+  const lead = [0,0,0,0].map(() => .25);
+  c.show('준비…'); await wait(900); c.show('3'); Sound.play('tick'); await wait(600); c.show('2'); Sound.play('tick'); await wait(600); c.show('1'); Sound.play('tick'); await wait(600);
+  c.show('시작!', 'go'); Sound.play('signal'); setTimeout(() => c.show(''), 600);
+  live = true; let lastTurn = -1;
+  const tick = dt => {
+    if (!live) return;
+    T += dt; const w = omega(T); th += w*dt; drawRope(th);
+    G.actors.forEach((a, i) => { if (out[i] != null) return; const d = T - js[i]; a.wrap.position.y = .41 + (d < .56 ? Math.sin(d/.56*Math.PI)*.85 : 0); });
+    const turn = Math.floor(th/(Math.PI*2)); if (turn !== lastTurn){ lastTurn = turn; turners.forEach(m => m.play('attack', true)); }
+    // 다음 바닥 통과까지 남은 시간
+    const toBottom = ((Math.PI - (th % (Math.PI*2))) + Math.PI*2) % (Math.PI*2)/w;
+    for (const i of [0,1,2,3]) if (c.cpu(i) && out[i] == null && T - js[i] > .56 && toBottom < lead[i]){ c.press(i); lead[i] = .22 + (Math.random() - .5)*Math.min(.5, .06 + T*.02); }
+    const n = Math.floor((th - Math.PI)/(Math.PI*2)) + 1;
+    if (n > pass){ pass = n; Sound.play('hit_light', {vol:.35, rate:1.4}); fx.ring(new THREE.Vector3(0, .43, 0), '#ffffff', {face:'up', r0:1, r1:5, dur:.3});
+      for (const i of [0,1,2,3]) if (out[i] == null && (Net.isLocal(i) || c.cpu(i)) && !airborne(i)){ knock(i, pass); if (Net.online()){ const msg = {t:'mp', s:i, v:{out:pass}}; if (Net.mode === 'host') Net.broadcast(msg); else Net.toHost(msg); } }
+    }
+  };
+  c.ticks.push(tick);
+  while (T < 45 && out.filter(o => o == null).length > 1) await wait(40);
+  if (Net.online()) await wait(900);
+  live = false; c.ticks.splice(c.ticks.indexOf(tick), 1);
+  c.show('그만!', 'fake'); await wait(900);
+  const alive = out.map((o, i) => o == null ? i : -1).filter(i => i >= 0);
+  alive.forEach(i => { G.actors[i].play('glad', true); c.label(i, '끝까지 버텼다!'); });
+  return {order:[0,1,2,3].map(i => ({i, ok:true, s:out[i] == null ? 1e6 : out[i], txt:out[i] == null ? '생존!' : `${out[i]}번째 줄에서 탈락`})).sort((a, b) => b.s - a.s || a.i - b.i)};
+}
+
+/* ---------- 스모 밀어내기 ----------
+   방장 기기가 물리(위치·속도·충돌)를 계산해 0.06초마다 보내고, 다른 기기는 그 위치로 부드럽게 따라간다 */
+async function playSumo(c){
+  const {G, btns, view, resize, fx} = c;
+  const R = 3.3, RAD = .48;
+  view.at.set(0, .4, .3); view.w = 7.8; view.y = .85; resize();
+  const p = [[-1.5, -1.3], [1.5, -1.3], [-1.5, 1.3], [1.5, 1.3]].map(([x, z]) => new THREE.Vector2(x, z)), v = p.map(() => new THREE.Vector2());
+  const ang = [Math.PI*.25, -Math.PI*.25, Math.PI*.75, -Math.PI*.75], spin = [2.1, -2.3, -2.0, 2.4], out = [null, null, null, null], cd = [0, 0, 0, 0];
+  let outN = 0;
+  const arrows = G.actors.map((a, i) => { const g = new THREE.Group(); const cone = new THREE.Mesh(new THREE.ConeGeometry(.16, .42, 12), new THREE.MeshBasicMaterial({color:PAL[i]})); cone.rotation.x = Math.PI/2; cone.position.z = .82; g.add(cone);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(.5, .6, 32), new THREE.MeshBasicMaterial({color:PAL[i], transparent:true, opacity:.8})); ring.rotation.x = -Math.PI/2; g.add(ring); g.position.y = .44; c.extra.add(g); return g; });
+  G.actors.forEach((a, i) => { a.wrap.position.set(p[i].x, .41, p[i].y); a.play('idle'); });
+  btns.forEach((b, i) => c.label(i, '상대를 향할 때 돌진!'));
+  const dash = i => { if (out[i] != null || cd[i] > 0) return false; cd[i] = .55; v[i].add(new THREE.Vector2(Math.sin(ang[i]), Math.cos(ang[i])).multiplyScalar(7)); return true; };
+  const fxDash = i => { const a = G.actors[i]; a.play('attack', true); Sound.play('fx_wind', {vol:.35, rate:1.6}); fx.emit({at:a.wrap.position.clone().setY(.5), n:6, spread:.8, life:.6, smoke:true, c0:'#f0e0c0', c1:'#c8a878', s0:.3, s1:.7, a:.55}); };
+  const fall = i => { if (out[i] != null) return; out[i] = ++outN; const a = G.actors[i]; a.play('damage', true); btns[i].classList.add('out'); c.label(i, '밀려났다!'); Sound.play('fx_rock', {vol:.6, rate:1.2}); fx.shakeIt(.15, .3);
+    const from = a.wrap.position.clone(), dir = from.clone().setY(0).normalize(), t1 = performance.now();
+    const f = () => { const u = Math.min(1, (performance.now() - t1)/600); a.wrap.position.copy(from).addScaledVector(dir, u*1.6); a.wrap.position.y = .41 + Math.sin(u*Math.PI)*.5 - u*.5; if (u < 1) requestAnimationFrame(f); else fx.emit({at:a.wrap.position.clone().setY(.1), n:16, spread:1.6, life:.9, smoke:true, c0:'#e8d0a8', c1:'#b89060', s0:.4, s1:1.1, a:.6}); }; f();
+    arrows[i].visible = false; };
+  let live = false;
+  c.onPress((i, v2) => {
+    if (i === -1){ if (Net.isHostSide()) return; v2.p.forEach((q, k) => { p[k].set(q[0], q[1]); ang[k] = v2.a[k]; }); v2.o.forEach((o, k) => { if (o && out[k] == null){ outN = Math.max(outN, o - 1); fall(k); } }); return; }
+    if (out[i] != null) return;
+    if (v2 === undefined){ if (!live) return; if (Net.isHostSide()){ if (dash(i)) fxDash(i); } else fxDash(i); return {d:1}; }
+    if (Net.isHostSide() && dash(i)) fxDash(i); else if (!Net.isHostSide()) fxDash(i);
+  });
+  c.show('준비…'); await wait(900); c.show('3'); Sound.play('tick'); await wait(600); c.show('2'); Sound.play('tick'); await wait(600); c.show('1'); Sound.play('tick'); await wait(600);
+  c.show('하잇!', 'go'); Sound.play('signal'); setTimeout(() => c.show(''), 600);
+  live = true; let T = 0, sendT = 0; const hit = new Set();
+  const tick = dt => {
+    if (!live) return; T += dt;
+    if (Net.isHostSide()){
+      for (let i = 0; i < 4; i++){ if (out[i] != null) continue; ang[i] += spin[i]*dt; cd[i] = Math.max(0, cd[i] - dt); v[i].multiplyScalar(Math.exp(-2.4*dt)); p[i].addScaledVector(v[i], dt); }
+      for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++){ if (out[i] != null || out[j] != null) continue;
+        const d = p[j].clone().sub(p[i]), L = d.length(); if (L < RAD*2 && L > 1e-4){ const nrm = d.multiplyScalar(1/L), push = (RAD*2 - L)/2; p[i].addScaledVector(nrm, -push); p[j].addScaledVector(nrm, push);
+          const rel = v[i].clone().sub(v[j]).dot(nrm); if (rel > 0){ const imp = rel*1.15; v[i].addScaledVector(nrm, -imp); v[j].addScaledVector(nrm, imp);
+            if (rel > 2.5){ const key = i*4 + j; if (!hit.has(key)){ hit.add(key); setTimeout(() => hit.delete(key), 200); const m = new THREE.Vector3((p[i].x + p[j].x)/2, .9, (p[i].y + p[j].y)/2); fx.emit({at:m, n:18, spread:3.5, life:.35, c0:'#ffffff', c1:'#ffcb05', s0:.25, s1:.03}); fx.ring(m, '#ffffff', {r1:1.4, dur:.25}); Sound.play('hit_heavy', {vol:.6}); fx.shakeIt(.15, .2); } } } } }
+      for (let i = 0; i < 4; i++) if (out[i] == null && p[i].length() > R + .15) fall(i);
+      // CPU: 가장 가까운 상대 쪽을 바라볼 때 돌진
+      for (let i = 0; i < 4; i++) if (c.cpu(i) && out[i] == null && cd[i] <= 0){
+        let best = null, bd = 1e9; for (let j = 0; j < 4; j++) if (j !== i && out[j] == null){ const d = p[j].distanceTo(p[i]); if (d < bd){ bd = d; best = j; } }
+        const toC = Math.atan2(-p[i].x, -p[i].y), toT = best != null ? Math.atan2(p[best].x - p[i].x, p[best].y - p[i].y) : toC;
+        const diff = a => Math.abs(((ang[i] - a + Math.PI*3) % (Math.PI*2)) - Math.PI);
+        const danger = p[i].length() > R - .9;
+        if ((danger ? diff(toC) : diff(toT)) < .22 && Math.random() < .5) c.press(i);
+      }
+      sendT += dt; if (sendT > .06){ sendT = 0; c.hostSend({p:p.map(q => [+q.x.toFixed(3), +q.y.toFixed(3)]), a:ang.map(x => +x.toFixed(3)), o:out}); }
+    }
+    G.actors.forEach((a, i) => { if (out[i] != null) return; const tgt = new THREE.Vector3(p[i].x, .41, p[i].y); if (Net.isHostSide()) a.wrap.position.copy(tgt); else a.wrap.position.lerp(tgt, 1 - Math.exp(-dt*14)); a.wrap.rotation.y = ang[i];
+      arrows[i].position.set(a.wrap.position.x, .44, a.wrap.position.z); arrows[i].rotation.y = ang[i]; });
+  };
+  c.ticks.push(tick);
+  while (T < 30 && out.filter(o => o == null).length > 1) await wait(40);
+  if (Net.online()) await wait(600);
+  live = false; c.ticks.splice(c.ticks.indexOf(tick), 1); c.hostSend({p:p.map(q => [q.x, q.y]), a:ang, o:out});
+  c.show('그만!', 'fake'); await wait(900);
+  out.forEach((o, i) => { if (o == null){ G.actors[i].play('glad', true); c.label(i, '버텼다!'); } });
+  const order = [0,1,2,3].map(i => ({i, ok:true, s:out[i] == null ? 1e6 - p[i].length()*100 : out[i], txt:out[i] == null ? '버텼다!' : `${out[i]}번째로 밀려남`})).sort((a, b) => b.s - a.s || a.i - b.i);
+  return {order};
 }

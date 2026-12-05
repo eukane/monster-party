@@ -37,6 +37,30 @@ function textBoard(w, h){
 }
 
 const BUILD = {
+  // 줄넘기 공원: 햇살 좋은 잔디 마당, 알통몬 둘이 줄을 돌린다
+  rope(){
+    const V = base({sky:['#6fc3ff','#eaf8ff'], fog:'#d8eefa', hemi:['#f4fbff','#5d8a45'], sun:'#fff2d6', ground:'#86cc5c', ground2:'#6ab348', amb:{c0:'#ffffff', c1:'#fff3b0', rise:.25, every:.12}});
+    const {sc, place} = V;
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(10.4, .4, 4.2), new THREE.MeshLambertMaterial({map:plankTex('#e2b878', '#d6aa6a')})); deck.position.y = .2; deck.receiveShadow = true; deck.castShadow = true; sc.add(deck);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(10.7, .26, 4.5), toon('#ffffff')); edge.position.y = .1; sc.add(edge);
+    for (const [x, c] of [[-1.8, PAL[0]], [-.6, PAL[1]], [.6, PAL[2]], [1.8, PAL[3]]]){ const m = new THREE.Mesh(new THREE.CircleGeometry(.5, 32), toon(c)); m.rotation.x = -Math.PI/2; m.position.set(x, .41, 0); sc.add(m); }
+    for (let k = 0; k < 14; k++){ const a = k/14*Math.PI*2; place(['tree_oak','tree_default','tree_detailed','tree_fat','plant_bushLarge'][k % 5], Math.cos(a)*13, Math.sin(a)*10 - 2, 3, a); }
+    for (let k = 0; k < 40; k++){ const x = (Math.random() - .5)*20, z = -3.4 - Math.random()*6; place(['flower_redA','flower_yellowA','flower_purpleA'][k % 3], x, z, 1.6, k); }
+    place('t_banner-red', -5.6, -2.4, 2.2); place('t_banner-green', 5.6, -2.4, 2.2);
+    return V;
+  },
+  // 스모 씨름판: 흙 원판과 새끼줄 테두리, 네 기둥과 지붕
+  sumo(){
+    const V = base({sky:['#ffb36b','#fff0d6'], fog:'#f6d6b0', hemi:['#fff0e0','#7a5a3a'], sun:'#fff0d0', sunI:2.2, ground:'#cfa772', ground2:'#b88d58', amb:{c0:'#fff6e0', c1:'#e8c890', rise:.2, every:.14}});
+    const {sc, place} = V;
+    const mound = new THREE.Mesh(new THREE.CylinderGeometry(4.3, 4.8, .4, 48), toon('#d8b07a')); mound.position.y = .2; mound.receiveShadow = true; mound.castShadow = true; sc.add(mound);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(3.3, .12, 10, 64), toon('#e8dcb8')); ring.rotation.x = Math.PI/2; ring.position.y = .43; sc.add(ring);
+    for (let k = 0; k < 2; k++){ const l = new THREE.Mesh(new THREE.BoxGeometry(.6, .03, .08), toon('#ffffff')); l.position.set(k ? .5 : -.5, .41, 0); l.rotation.y = Math.PI/2; sc.add(l); }
+    for (const [x, z, c] of [[-3.6, -3.6, '#2f8cff'], [3.6, -3.6, '#ffffff'], [3.6, 3.6, '#ef3b50'], [-3.6, 3.6, '#1d1a26']]){ const post = new THREE.Mesh(new THREE.CylinderGeometry(.12, .14, 3.4, 10), toon('#6a4a32')); post.position.set(x, 1.7, z); post.castShadow = true; sc.add(post);
+      const tassel = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 12), toon(c)); tassel.position.set(x, 3.5, z); tassel.rotation.x = Math.PI; sc.add(tassel); }
+    for (let k = 0; k < 10; k++){ const a = k/10*Math.PI*2; place(['tree_cone','tree_pineRoundA','t_lantern'][k % 3], Math.cos(a)*11, Math.sin(a)*9 - 1, k % 3 === 2 ? 1.8 : 3, a); }
+    return V;
+  },
   // 시상대: 밤하늘 불꽃놀이, 1~4등 단상
   podium(){
     const V = base({sky:['#0b1030','#3a2a6e'], fog:'#1c1a44', hemi:['#c8d0ff','#2a2040'], hemiI:1.4, sun:'#fff0d8', sunI:2, sunPos:[3, 10, 9], ground:'#3a3466', ground2:'#2a2550', fogNear:22, fogFar:60});
