@@ -53,6 +53,7 @@ export const POOLS = [
   {common:['flabebe','bellsprout','geodude'], rare:['dratini','jynx','bergmite','clefairy','inkay'], rareRate:.45}
 ];
 export const NIGHT_POOLS = [];
+export const WEATHER_POOLS = {sun:[], rain:[]}; // 호연 날씨 구역에서 섞여 나오는 포켓몬
 export const EVENT_MONS = {top:[], sub:[], myth:[]}; // 이벤트용: 전설·준전설·환상 // 밤에 나오는 포켓몬(낮밤이 있는 지방만)
 export const LEGENDS = ['articuno','zapdos','moltres','mewtwo','xerneas','yveltal','zygarde_50'];
 export const MAXTURN = 15;

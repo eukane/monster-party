@@ -1,9 +1,10 @@
 // 지방(맵) 데이터. 방장이 고른 지방을 판 시작 때 모든 기기에 똑같이 적용한다.
 // 이름·타입은 공식 한국어 표기 확인본 (관장·도시: 한국어 위키백과 관동지방 문서 등, 포켓몬: 한국어 도감 목록)
-import {GYM, GYM_NODES, GYM_TEAM, POOLS, NIGHT_POOLS, EVENT_MONS, LEGENDS, MON, ZONES, TYPE_COLOR, effectiveness} from './data.js';
+import {GYM, GYM_NODES, GYM_TEAM, POOLS, NIGHT_POOLS, EVENT_MONS, WEATHER_POOLS, LEGENDS, MON, ZONES, TYPE_COLOR, effectiveness} from './data.js';
 import {buildGraph} from './board.js';
 import KANTO from './boards/kanto.js';
 import JOHTO from './boards/johto.js';
+import HOENN from './boards/hoenn.js';
 
 const ALL_TYPES = Object.keys(TYPE_COLOR);
 const weakOf = t => ALL_TYPES.filter(a => effectiveness(a, [t]) >= 2);
@@ -88,6 +89,49 @@ export const REGIONS = {
     ],
     legends:['hooh','raikou','entei','celebi'],
     events:{top:['hooh'], sub:['raikou','entei'], myth:['celebi']}
+  }  ,
+  hoenn:{name:'호연지방', sub:'3세대 · 관장 8명 · 쾌청과 호우', board:HOENN,
+    zones:['미로·등화 숲길','호연 바닷길','보라·해안 도시','사막·굴뚝산 화산재','검방울 숲'],
+    // 이름·타입: PokeAPI 한국어 표기 확인본
+    mons:{
+      zigzagoon:{n:'지그제구리',t:['노말']}, wurmple:{n:'개무소',t:['벌레']}, poochyena:{n:'포챠나',t:['악']}, lotad:{n:'연꽃몬',t:['물','풀']}, seedot:{n:'도토링',t:['풀']},
+      ralts:{n:'랄토스',t:['에스퍼','페어리']}, shroomish:{n:'버섯꼬',t:['풀']}, wingull:{n:'갈모매',t:['물','비행']}, carvanha:{n:'샤프니아',t:['물','악']}, wailmer:{n:'고래왕자',t:['물']},
+      corphish:{n:'가재군',t:['물']}, relicanth:{n:'시라칸',t:['물','바위']}, feebas:{n:'빈티나',t:['물']}, electrike:{n:'썬더라이',t:['전기']}, plusle:{n:'플러시',t:['전기']},
+      minun:{n:'마이농',t:['전기']}, absol:{n:'앱솔',t:['악']}, numel:{n:'둔타',t:['불꽃','땅']}, slugma:{n:'마그마그',t:['불꽃']}, spoink:{n:'피그점프',t:['에스퍼']},
+      trapinch:{n:'톱치',t:['땅']}, aron:{n:'가보리',t:['강철','바위']}, bagon:{n:'아공이',t:['드래곤']}, cacnea:{n:'선인왕',t:['풀']}, seviper:{n:'세비퍼',t:['독']},
+      zangoose:{n:'쟝고',t:['노말']}, tropius:{n:'트로피우스',t:['풀','비행']}, beldum:{n:'메탕',t:['강철','에스퍼']}, swablu:{n:'파비코',t:['노말','비행']}, whismur:{n:'소곤룡',t:['노말']},
+      makuhita:{n:'마크탕',t:['격투']}, nosepass:{n:'코코파스',t:['바위']}, torkoal:{n:'코터스',t:['불꽃']}, baltoy:{n:'오뚝군',t:['땅','에스퍼']}, luvdisc:{n:'사랑동이',t:['물']},
+      gulpin:{n:'꼴깍몬',t:['독']}, roselia:{n:'로젤리아',t:['풀','독']}, surskit:{n:'비구술',t:['벌레','물']}, nincada:{n:'토중몬',t:['벌레','땅']}, hariyama:{n:'하리뭉',t:['격투']},
+      manectric:{n:'썬더볼트',t:['전기']}, slaking:{n:'게을킹',t:['노말']}, vigoroth:{n:'발바로',t:['노말']}, altaria:{n:'파비코리',t:['드래곤','비행']}, lunatone:{n:'루나톤',t:['바위','에스퍼']},
+      solrock:{n:'솔록',t:['바위','에스퍼']}, milotic:{n:'밀로틱',t:['물']}, meditite:{n:'요가랑',t:['격투','에스퍼']}, pelipper:{n:'패리퍼',t:['물','비행']}, whiscash:{n:'메깅',t:['물','땅']},
+      sealeo:{n:'씨레오',t:['얼음','물']}, camerupt:{n:'폭타',t:['불꽃','땅']}, sharpedo:{n:'샤크니아',t:['물','악']},
+      groudon:{n:'그란돈',t:['땅']}, kyogre:{n:'가이오가',t:['물']}, rayquaza:{n:'레쿠쟈',t:['드래곤','비행']}, regirock:{n:'레지락',t:['바위']}, regice:{n:'레지아이스',t:['얼음']},
+      registeel:{n:'레지스틸',t:['강철']}, latias:{n:'라티아스',t:['드래곤','에스퍼']}, latios:{n:'라티오스',t:['드래곤','에스퍼']}, jirachi:{n:'지라치',t:['강철','에스퍼']},
+      tentacool:{n:'왕눈해',t:['물','독']}, magikarp:{n:'잉어킹',t:['물']}, geodude:{n:'꼬마돌',t:['바위','땅']}, magnemite:{n:'코일',t:['전기','강철']}, marill:{n:'마릴',t:['물','페어리']}
+    },
+    // 관장·도시·배지: 포켓몬 위키 '호연리그' 표(루비·사파이어) 확인본. 루네체육관은 루비·사파이어 기준 윤진
+    // 은송·풍&란은 맞는 인형 스킨이 없어 인형 없이 나온다
+    gyms:{
+      RUS:{town:'금탄도시', leader:'원규', skin:'roxanne', type:'바위', badge:'스톤배지', ace:'nosepass', lead:['geodude']},
+      DEW:{town:'무로마을', leader:'철구', skin:'brawly', type:'격투', badge:'너클배지', ace:'hariyama', lead:['makuhita','meditite']},
+      MAU:{town:'보라시티', leader:'암페어', skin:'wattson', type:'전기', badge:'다이나모배지', ace:'manectric', lead:['magnemite','electrike']},
+      LAV:{town:'용암마을', leader:'민지', skin:'flannery', type:'불꽃', badge:'히트배지', ace:'torkoal', lead:['slugma','numel']},
+      PET:{town:'등화도시', leader:'종길', skin:'norman', type:'노말', badge:'밸런스배지', ace:'slaking', lead:['vigoroth','zigzagoon']},
+      FOR:{town:'검방울시티', leader:'은송', skin:null, type:'비행', badge:'페더배지', ace:'altaria', lead:['swablu','pelipper']},
+      MOS:{town:'이끼시티', leader:'풍&란', skin:null, type:'에스퍼', badge:'마인드배지', ace:'solrock', lead:['lunatone','spoink']},
+      SOO:{town:'루네시티', leader:'윤진', skin:'wallace', type:'물', badge:'레인배지', ace:'milotic', lead:['luvdisc','whiscash','sealeo']}
+    },
+    pools:[
+      {common:['zigzagoon','wurmple','poochyena','lotad','seedot','shroomish'], rare:['ralts','nincada'], rareRate:.22},
+      {common:['wingull','tentacool','carvanha','wailmer','corphish','magikarp'], rare:['relicanth','feebas','luvdisc'], rareRate:.22},
+      {common:['electrike','plusle','minun','whismur','gulpin'], rare:['absol','roselia'], rareRate:.25},
+      {common:['numel','slugma','spoink','trapinch','baltoy'], rare:['aron','bagon'], rareRate:.25},
+      {common:['shroomish','surskit','swablu','seviper','zangoose'], rare:['tropius','beldum'], rareRate:.3}
+    ],
+    // 날씨 구역에서 섞여 나오는 포켓몬
+    weatherPools:{sun:['numel','slugma','torkoal','cacnea','trapinch'], rain:['lotad','wingull','corphish','surskit','marill']},
+    legends:['groudon','kyogre','rayquaza','regirock','regice','registeel','latias','latios','jirachi'],
+    events:{top:['groudon','kyogre','rayquaza'], sub:['regirock','regice','registeel','latias','latios'], myth:['jirachi']}
   }
 };
 
@@ -105,6 +149,7 @@ export function applyRegion(key){
     GYM_TEAM[n] = {lead:g.lead, ace:g.ace, sig:true}; }
   POOLS.splice(0, POOLS.length, ...JSON.parse(JSON.stringify(R.pools))); LEGENDS.splice(0, LEGENDS.length, ...R.legends);
   NIGHT_POOLS.splice(0, NIGHT_POOLS.length, ...JSON.parse(JSON.stringify(R.nightPools || [])));
+  WEATHER_POOLS.sun = [...((R.weatherPools || {}).sun || [])]; WEATHER_POOLS.rain = [...((R.weatherPools || {}).rain || [])];
   for (const k of ['top', 'sub', 'myth']) EVENT_MONS[k] = [...((R.events || {})[k] || [])];
   ZONES.forEach((z, k) => Object.assign(z, {name:R.zones[k]}, R.board.zoneLook[k]));
   return B;

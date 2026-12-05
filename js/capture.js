@@ -2,7 +2,7 @@
 // 풀숲 흔들림 → 야생 등장 → 배틀(최대 3번) → 끼어들기 → 타이밍 원 → 몬스터볼(연타로 버티기)
 // 고르는 값만 decide()로 주고받고, 나머지는 공용 시드라 모든 기기가 같은 결과를 본다.
 import * as THREE from 'three';
-import {ZONES, MON, RARITY, NIGHT_POOLS, POOLS, LEGENDS, MAXTURN, TYPE_COLOR, zoneOf, LINES, MOVE_POWER, WILD_HP, effectiveness, ITEMS, TYPE_MOVES, STAGE_H, SIZE_FIX} from './data.js';
+import {ZONES, MON, RARITY, NIGHT_POOLS, WEATHER_POOLS, POOLS, LEGENDS, MAXTURN, TYPE_COLOR, zoneOf, LINES, MOVE_POWER, WILD_HP, effectiveness, ITEMS, TYPE_MOVES, STAGE_H, SIZE_FIX} from './data.js';
 import {Actor, fetchMonSafe} from './pieces.js';
 import {makeBall} from './fx.js';
 import {Sound} from './audio.js';
@@ -26,6 +26,7 @@ const LEAF_MAT = new THREE.MeshLambertMaterial({color:'#5cb85c', emissive:'#1b5e
 function roll(st, node){
   const pool = (st.night && NIGHT_POOLS.length ? NIGHT_POOLS : POOLS)[st.ev && st.ev.rain && rnd() < .45 ? 1 : zoneOf(node)], legendRate = st.turn >= (st.turns || MAXTURN) - 2 ? .15 : .05, r = rnd();
   if (r < legendRate) return {id:rpick(LEGENDS), r:'legend'};
+  if (st.wx && st.wx.nodes.includes(node) && WEATHER_POOLS[st.wx.type].length && rnd() < .5) return {id:rpick(WEATHER_POOLS[st.wx.type]), r:rnd() < .25 ? 'rare' : 'common'};
   if (r < legendRate + pool.rareRate) return {id:rpick(pool.rare), r:'rare'};
   return {id:rpick(pool.common), r:'common'};
 }

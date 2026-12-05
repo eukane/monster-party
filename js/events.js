@@ -30,6 +30,8 @@ async function card(key, desc, opt = {}){
   else await cutIn(H.G, {title:c.t + '!', sub:desc, icon:c.i, ...opt}, H.Sound);
 }
 const BEAST = {raikou:{}, entei:{style:'fire'}, articuno:{bird:true, style:'ice'}, zapdos:{bird:true}, moltres:{bird:true, style:'fire'}, suicune:{}};
+// 포켓몬마다 어떤 장면을 쓰는지
+const SCENE_OF = id => ({mewtwo:'mewtwo', hooh:'hooh', groudon:'groudon', kyogre:'kyogre', rayquaza:'rayquaza', regirock:'regi', regice:'regi', registeel:'regi', latias:'lati', latios:'lati', jirachi:'jirachi', mew:'myth', celebi:'myth'})[id] || 'beast';
 /* ---------- 라운드 시작: 하나를 골라 터뜨린다 ---------- */
 export async function roundEvents(){
   const st = H.S(), E = ev();
@@ -51,7 +53,7 @@ export async function roundEvents(){
   if (key === 'legend'){ await legendCut(); await H.spawnLegend(); return; }
   await EVENTS[key]();
 }
-export async function legendCut(){ const id = H.peekLegend(); await card('legend', `전설의 포켓몬 ${nm(id)}이(가) 하늘에서 내려와요!`, {scene:id === 'mewtwo' ? 'mewtwo' : id === 'hooh' ? 'hooh' : 'beast', mon:id, ...(BEAST[id] || {}), c1:'#ffd34d', c2:'#1e0f42'}); }
+export async function legendCut(){ const id = H.peekLegend(); await card('legend', `전설의 포켓몬 ${nm(id)}이(가) 하늘에서 내려와요!`, {scene:SCENE_OF(id), mon:id, ...(BEAST[id] || {}), c1:'#ffd34d', c2:'#1e0f42'}); }
 const leader = () => { const st = H.S(); return [...st.players].sort((a, b) => H.score(b) - H.score(a) || b.coins - a.coins || a.i - b.i)[0]; };
 const last = () => { const st = H.S(); return [...st.players].sort((a, b) => H.score(a) - H.score(b) || a.coins - b.coins || b.i - a.i)[0]; };
 const freeNodes = () => { const st = H.S(), E = ev(); return H.POS.map((_, i) => i).filter(i => i !== H.BOARD.start && !H.GYM[i] && H.NEXT(i).length < 2 && !(st.legend && st.legend.node === i) && !(E.runner && E.runner.node === i) && !(E.myth && E.myth.node === i) && !(E.loot && E.loot.node === i)); };
@@ -64,7 +66,7 @@ const EVENTS = {
   /* 준전설 질주: 길을 따라 달린다. 지나가기만 해도 만난다 */
   async runner(){
     const E = ev(), id = H.rpick(H.EV.sub), node = pickNode();
-    await card('runner', `${nm(id)}이(가) 길을 질주해요! 지나가기만 해도 만날 수 있어요.`, {scene:'beast', mon:id, ...(BEAST[id] || {}), c1:'#ffb36b', c2:'#a8260d'});
+    await card('runner', `${nm(id)}이(가) 길을 질주해요! 지나가기만 해도 만날 수 있어요.`, {scene:SCENE_OF(id), mon:id, ...(BEAST[id] || {}), c1:'#ffb36b', c2:'#a8260d'});
     E.runner = {id, node, left:3}; await drawRunner();
     H.G.camFocus = focus(spot(node)); runnerA.wrap.position.copy(spot(node)).add(new THREE.Vector3(-8, 0, 0));
     runnerA.play('walk'); await anim(700, k => runnerA.wrap.position.copy(spot(node)).add(new THREE.Vector3(-8*(1 - k), 0, 0)));
@@ -74,7 +76,7 @@ const EVENTS = {
   /* 환상 포켓몬: 어느 칸에 숨어 반짝인다 */
   async myth(){
     const E = ev(), id = H.rpick(H.EV.myth), node = pickNode();
-    await card('myth', `어딘가에서 반짝임이… ${nm(id)}의 기척이 느껴져요! 반짝이는 칸에 멈춰 보세요.`, {scene:'myth', mon:id, c1:'#ffd6f0', c2:'#7a2ab0'});
+    await card('myth', `어딘가에서 반짝임이… ${nm(id)}의 기척이 느껴져요! 반짝이는 칸에 멈춰 보세요.`, {scene:SCENE_OF(id), mon:id, c1:'#ffd6f0', c2:'#7a2ab0'});
     E.myth = {id, node, left:4}; drawMyth();
     H.G.camFocus = focus(spot(node), 1.4); await H.wait(2200); H.G.camFocus = null; await H.wait(300);
   },
@@ -198,6 +200,11 @@ export async function onLand(pl){
     H.G.camFocus = focus(p); H.bfx.flash(A.wrap.position.clone(), '#ffffff', 10, .4); H.sparkles(A.wrap.position.clone(), '#ffd6f0', 24); H.Sound.play('sparkle');
     A.play('glad', true); await H.wait(1400);
     const tg0 = leader() === pl ? last() : leader();
+    if (m.id === 'jirachi'){
+      await playCinema(H.G, H.Sound, 'wish', {monA:a.file, title:{title:'소원!', sub:`${nm(m.id)}이(가) ${pl.name}의 소원을 들어줘요. 빛기둥 체육관 바로 앞으로!`, tag:`${pl.name}이(가) ${nm(m.id)}을(를) 만났다!`, icon:'★', c1:'#ffe680', c2:'#1a2a6a'}});
+      const g = st.activeGym, dest = H.BOARD.prevOf[g][0], n1 = pl.node; pl.node = dest; H.settle(n1); a.wrap.position.copy(H.standPos(pl)); H.settle(dest); pl.coins += 5;
+      H.sparkles(a.wrap.position.clone().setY(.8), '#ffe680', 24); H.Sound.play('sparkle'); H.say(`${pl.name}: 지라치의 소원으로 빛기둥 체육관 앞까지 날아왔어요! 코인 5개도 선물!`); H.scene.remove(A.wrap); H.G.tick.splice(H.G.tick.indexOf(tick), 1); H.G.camFocus = null; H.drawPlayers(); await H.wait(2000); return true;
+    }
     await playCinema(H.G, H.Sound, m.id === 'celebi' ? 'timetravel' : 'prank', {monA:a.file, monB:H.G.actors[tg0.i].file, title:{title:m.id === 'celebi' ? '시간 여행!' : '변신 장난!', sub:m.id === 'celebi' ? `${nm(m.id)}이(가) 시간을 되감아 게임이 1라운드 늘어나요` : `${nm(m.id)}의 장난으로 ${pl.name}과(와) ${tg0.name}의 자리가 바뀌어요`, tag:`${pl.name}이(가) ${nm(m.id)}을(를) 만났다!`, icon:'✦', c1:m.id === 'celebi' ? '#b8ffb0' : '#ffd6f0', c2:m.id === 'celebi' ? '#1f6a3a' : '#7a2ab0'}});
     if (m.id === 'celebi'){
       H.S().turns = (H.S().turns || 0) + 1; H.addTurn();
@@ -221,8 +228,36 @@ export async function onLand(pl){
   return false;
 }
 export const legendPick = () => null;
+/* ---------- 호연: 쾌청(그란돈) / 호우(가이오가) 구역 ---------- */
+let wxG = null;
+export async function weatherRound(){
+  const st = H.S(); if (!H.BOARD.def.weather) return;
+  const type = st.wx ? (st.wx.type === 'sun' ? 'rain' : 'sun') : (H.rnd() < .5 ? 'sun' : 'rain');
+  const towns = Object.values(H.BOARD.jId), c = H.rpick(towns), R = 9;
+  const nodes = H.POS.map((p, i) => i).filter(i => H.POS[i].distanceTo(H.POS[c]) < R);
+  st.wx = {type, c, nodes};
+  drawWeather();
+  const p = H.POS[c].clone(); H.G.camFocus = {at:p.clone().setY(1), pos:p.clone().add(new THREE.Vector3(0, 19, 12))}; await H.wait(900);
+  H.Sound.play(type === 'sun' ? 'fx_fire' : 'fx_water');
+  await H.banner(type === 'sun' ? '쾌청! 그란돈의 햇살' : '호우! 가이오가의 비', type === 'sun' ? '#e8661a' : '#2f6fd6', 1500);
+  H.say(type === 'sun' ? '밝게 빛나는 구역: 파랑 칸 코인 2배, 풀숲에서 불꽃·땅 포켓몬이 잘 나와요.' : '비가 쏟아지는 구역: 빨강 칸이 2배로 아파요. 풀숲에서 물 포켓몬이 잘 나와요.');
+  await H.wait(1700); H.G.camFocus = null; await H.wait(300);
+}
+const wxIn = node => { const st = H.S(); return st && st.wx && st.wx.nodes.includes(node) ? st.wx.type : null; };
+export const weatherAt = node => H ? wxIn(node) : null;
+function drawWeather(){
+  if (wxG){ H.scene.remove(wxG); wxG = null; } const st = H.S(); if (!st || !st.wx) return;
+  const sun = st.wx.type === 'sun', p = H.POS[st.wx.c], R = 9;
+  wxG = new THREE.Group(); wxG.position.set(p.x, 0, p.z); H.scene.add(wxG);
+  const tex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64, 64, 10, 64, 64, 64); gr.addColorStop(0, sun ? 'rgba(255,200,90,.45)' : 'rgba(70,120,220,.45)'); gr.addColorStop(.8, sun ? 'rgba(255,160,60,.25)' : 'rgba(50,90,200,.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(R + 1, 48), new THREE.MeshBasicMaterial({map:tex, transparent:true, depthWrite:false, blending:sun ? THREE.AdditiveBlending : THREE.NormalBlending})); disc.rotation.x = -Math.PI/2; disc.position.y = .25; wxG.add(disc);
+  if (sun){ for (let k = 0; k < 5; k++){ const ray = new THREE.Mesh(new THREE.CylinderGeometry(.6, 2.2, 18, 16, 1, true), new THREE.MeshBasicMaterial({color:'#fff0b0', transparent:true, opacity:.12, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide})); ray.position.set((Math.random() - .5)*R, 9, (Math.random() - .5)*R); ray.rotation.z = .25; wxG.add(ray); } }
+  else { for (let k = 0; k < 11; k++){ const cl = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), H.toon('#6c7690', {transparent:true, opacity:.85, depthWrite:false})); const a = k/11*Math.PI*2 + Math.random()*.4, r = R*(.35 + Math.random()*.45); cl.position.set(Math.cos(a)*r, 10.5 + Math.random()*1.2, Math.sin(a)*r); cl.scale.set(1.6 + Math.random()*.9, .8 + Math.random()*.4, 1.4 + Math.random()*.8); cl.userData.cloud = true; wxG.add(cl); } }
+  wxG.userData = {sun, R};
+}
 export const feeFree = () => !!(H && H.S() && ev().sale);
-export const blueMul = () => (H && H.S() && ev().rain) ? 2 : 1;
+export const blueMul = node => (H && H.S() && (ev().rain || wxIn(node) === 'sun')) ? 2 : 1;
+export const redMul = node => (H && H.S() && wxIn(node) === 'rain') ? 2 : 1;
 export const isRain = () => !!(H && H.S() && ev().rain);
 
 /* ---------- 말판 위 표시물 ---------- */
@@ -247,8 +282,8 @@ function drawCoins(){
   coinG = new THREE.Group(); for (const [n, c] of Object.entries(E.coins)){ const g = new THREE.Group(); for (let k = 0; k < c; k++){ const m = new THREE.Mesh(coinGeo, coinMat); m.position.y = .3 + k*.07; m.rotation.z = k*.2; g.add(m); } g.position.copy(spot(+n)); g.userData.base = g.position.y; coinG.add(g); }
   H.scene.add(coinG);
 }
-export async function redraw(){ setRain(isRain()); drawMyth(); drawLoot(); drawCoins(); await drawRunner(); }
-export function clearAll(){ clearRunner(); for (const o of [mythFx, lootG, coinG]) if (o) H.scene.remove(o); mythFx = lootG = coinG = null; setRain(false); }
+export async function redraw(){ drawWeather(); setRain(isRain()); drawMyth(); drawLoot(); drawCoins(); await drawRunner(); }
+export function clearAll(){ if (wxG){ H.scene.remove(wxG); wxG = null; } clearRunner(); for (const o of [mythFx, lootG, coinG]) if (o) H.scene.remove(o); mythFx = lootG = coinG = null; setRain(false); }
 
 /* ---------- 비 ---------- */
 let rain = null, rainOn = false;
@@ -268,4 +303,9 @@ export function update(dt, time){
   if (coinG) coinG.children.forEach((g, k) => { g.rotation.y = time*2 + k; g.position.y = g.userData.base + Math.sin(time*3 + k)*.06; });
   if (lootG) lootG.rotation.y = Math.sin(time*1.5)*.3;
   if (runnerA) runnerA.update(dt);
+  if (wxG){ const {sun, R} = wxG.userData, c = wxG.position;
+    // 카메라가 높이 떠서 판 전체를 볼 때는 비구름이 말판을 가리지 않게 옅게
+    const cy = H.cam.position.y, fade = Math.max(.15, Math.min(.85, .85 - (cy - 14)/14*.7)); wxG.children.forEach(o => { if (o.userData.cloud) o.material.opacity = fade; }); wxG.children.forEach((o, k) => { if (sun && o.geometry.type === 'CylinderGeometry') o.material.opacity = .08 + Math.sin(time*1.5 + k)*.05; });
+    if (sun){ if (Math.random() < .5) H.bfx.emit({at:new THREE.Vector3(c.x + (Math.random() - .5)*R*1.6, .3, c.z + (Math.random() - .5)*R*1.6), v:new THREE.Vector3(0, .8, 0), n:1, life:1.4, c0:'#fff6c0', c1:'#ffb03a', s0:.12, s1:.02, glow:true}); }
+    else for (let n = 0; n < 4; n++) H.bfx.emit({at:new THREE.Vector3(c.x + (Math.random() - .5)*R*1.6, 9, c.z + (Math.random() - .5)*R*1.6), v:new THREE.Vector3(-.5, -16, 0), n:1, life:.55, c0:'#e6f4ff', c1:'#8fc4ff', s0:.06, s1:.06}); }
 }

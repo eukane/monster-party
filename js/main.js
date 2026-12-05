@@ -639,8 +639,8 @@ async function land(pl){
     if (k === 'blue') bfx.emit({at:tp.clone().setY(.6), v:new THREE.Vector3(0, 2.2, 0), n:24, spread:1.4, life:.9, grav:3, c0:'#bfe3ff', c1:'#2f7ff0', s0:.22, s1:.05});
     if (k === 'red'){ bfx.emit({at:tp.clone().setY(.4), n:18, spread:1.2, life:1, smoke:true, c0:'#5a2a33', c1:'#1a0a10', s0:.4, s1:1, a:.55}); bfx.shakeIt(.12, .3); }
     if (k === 'luck') bfx.spiral(tp, '#ff8ad8', {r:.7, h:1.6, n:30}); }
-  if (k === 'blue'){ const amt = 3*Ev.blueMul(); pl.coins += amt; dur = a.play('glad', true); coinBurst(a.wrap.position.clone().setY(1.2), amt); popText('+' + amt, '#ffd21c', head, '#7a5200'); Sound.play('coin'); Sound.play('coins', {delay:.15, vol:.6}); say(`${pl.name} ${pl.mon}: 파랑 칸! 코인 ${amt}개를 받았어요.${amt > 3 ? ' (소나기 2배!)' : ''}`); }
-  else if (k === 'red'){ pl.stats.red++; const lost = Math.min(3, pl.coins); pl.coins -= lost; dur = a.play('damage', true); popText('-' + lost, '#ff6b7a', head, '#5a0010'); Sound.play('lose'); say(`${pl.name} ${pl.mon}: 빨강 칸… 코인 ${lost}개를 잃었어요.`); }
+  if (k === 'blue'){ const amt = 3*Ev.blueMul(pl.node); pl.coins += amt; dur = a.play('glad', true); coinBurst(a.wrap.position.clone().setY(1.2), amt); popText('+' + amt, '#ffd21c', head, '#7a5200'); Sound.play('coin'); Sound.play('coins', {delay:.15, vol:.6}); say(`${pl.name} ${pl.mon}: 파랑 칸! 코인 ${amt}개를 받았어요.${amt > 3 ? (Ev.weatherAt(pl.node) === 'sun' ? ' (쾌청 2배!)' : ' (소나기 2배!)') : ''}`); }
+  else if (k === 'red'){ pl.stats.red++; const lost = Math.min(3*Ev.redMul(pl.node), pl.coins); pl.coins -= lost; dur = a.play('damage', true); popText('-' + lost, '#ff6b7a', head, '#5a0010'); Sound.play('lose'); say(`${pl.name} ${pl.mon}: 빨강 칸… 코인 ${lost}개를 잃었어요.`); }
   else if (k === 'grass'){ drawPlayers(); await runCapture(G, pl); drawPlayers(); return; }
   else if (k === 'shop'){ a.play('glad', true); await shop(pl); drawPlayers(); return; }
   else if (k === 'luck'){ await luck(pl); drawPlayers(); return; }
@@ -718,7 +718,7 @@ async function playerTurn(token){
     if (BOARD.def.nightCycle && (st.turn - 1) % 3 === 0){ st.night = !st.night; G.overview = true; await wait(1400);
       await banner(st.night ? '밤이 되었어요' : '아침이 밝았어요', st.night ? '#3b4a9a' : '#f2a400', 1500);
       say(st.night ? '밤에는 풀숲에서 다른 포켓몬이 나와요!' : '낮이 되어 낮에 사는 포켓몬이 돌아왔어요.'); await wait(1600); G.overview = false; }
-    await legendRound(); await Ev.roundTick(); await Ev.roundEvents();
+    await Ev.weatherRound(); await legendRound(); await Ev.roundTick(); await Ev.roundEvents();
     if (st.turn === MAXT - 2) await banner('결승 축제! 전설 확률 UP', '#d4380d', 1400);
   }
   return 'next';
@@ -828,7 +828,7 @@ G.begin = async snap => {
   { const g = camGoal(); look.copy(g.at); cam.position.copy(g.pos); }
   $('title').classList.add('off'); setTimeout(() => $('title').style.display = 'none', 600);
   Sound.music('bgm_board');
-  if (snap.n === 0 && S().turn === 1 && S().cur === 0){ await revealRegion(); if (S().legendTest) await legendRound(); if (S().evTest) await Ev.roundEvents(); }
+  if (snap.n === 0 && S().turn === 1 && S().cur === 0){ await revealRegion(); await Ev.weatherRound(); if (S().legendTest) await legendRound(); if (S().evTest) await Ev.roundEvents(); }
   else { await drawLegend(); await Ev.redraw(); }
   if (QS.get('cine')){ const {playCinema} = await import('./cinema.js'); await playCinema(G, Sound, QS.get('cine'), {mon:QS.get('cmon') || 'celebi', monA:'charmander', monB:'froakie', skin:'skins/boss.png', title:{title:'미리보기', sub:'장면 확인', c1:'#ffd34d', c2:'#333'}}); }
   if (QS.get('mgnow')){ if (QS.get('mgnow') === 'tug') S().bossNext = 1; await runMinigame(G); } // 시험용
@@ -842,7 +842,7 @@ G.begin = async snap => {
       if (token !== loopToken) return;
       { MAXT = S().turnsBase || MAXT; const pool = Object.keys(REGIONS); RNG.seed(seed); const rg = rpick(pool); applyRegion(rg); G.state = newState(seed, MAXT, rg); }
       if (builtBoard() !== currentRegion()){ buildWorld(); G.calcZC(); } Ev.clearAll(); await setupSnorlax(); await setupBoardActors(); await drawLegend(); drawSlime(); await syncActors(); placeAll(); setActiveGym(S().activeGym); drawPlayers();
-      Sound.music('bgm_board'); say('새 판 시작!'); await revealRegion();
+      Sound.music('bgm_board'); say('새 판 시작!'); await revealRegion(); await Ev.weatherRound();
     }
   }
 };

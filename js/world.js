@@ -126,7 +126,7 @@ function rawH(x, z){
   const ls = landSigned(x, z), pd = nearPath(x, z);
   let y = (vnoise(x*.3, z*.3) - .5)*.5*SS(pd, 1.4, 3.5);
   const keep = SS(pd, 2.2, 6.5);
-  for (const h of hillDefs){ const d = Math.hypot(x-h.x, z-h.z)/h.r; if (d < 1){ const k = (1 - d*d)**2; y += h.h*k*keep*(h.volcano ? 1 : (.85 + vnoise(x*.6, z*.6)*.3)); } }
+  for (const h of hillDefs){ const d = Math.hypot(x-h.x, z-h.z)/h.r; if (d < 1){ const k = h.ring ? Math.max(0, 1 - Math.abs(d - .82)/.2)**2 : (1 - d*d)**2; y += h.h*k*keep*(h.volcano ? 1 : (.85 + vnoise(x*.6, z*.6)*.3)); } }
   if (ls > -1.6) y = THREE.MathUtils.lerp(y, -1.1, SS(ls, -1.6, 1.2));
   if (pd < 1.5 && ls < -.4) y = Math.max(y*SS(pd, .9, 1.5), -.02);
   return y;

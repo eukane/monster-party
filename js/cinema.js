@@ -279,6 +279,137 @@ const SCENES = {
     ]};
   },
 
+  /* 그란돈: 갈라진 땅 아래 마그마가 끓고, 용암을 가르며 솟아올라 햇살을 부른다 */
+  async groudon(c, d, Sound){
+    c.sc.fog = new THREE.Fog('#2a0a04', 10, 50); c.sky('#5a1608', '#1a0402'); const L = c.light('#ffb080', '#200804', .8, '#ff9a5a', 1.2, V(-4, 10, 6));
+    const lavaT = canvasTex(256, 256, (g, w) => { g.fillStyle = '#ff5a10'; g.fillRect(0, 0, w, w); for (let k = 0; k < 300; k++){ g.fillStyle = `rgba(${200 + Math.random()*55|0},${Math.random()*120|0},0,.6)`; g.beginPath(); g.arc(Math.random()*w, Math.random()*w, 4 + Math.random()*18, 0, 7); g.fill(); } }); lavaT.wrapS = lavaT.wrapT = THREE.RepeatWrapping; lavaT.repeat.set(6, 6);
+    const lava = new THREE.Mesh(new THREE.CircleGeometry(60, 48), new THREE.MeshBasicMaterial({map:lavaT})); lava.rotation.x = -Math.PI/2; lava.position.y = -.2; c.add(lava);
+    for (let k = 0; k < 18; k++){ const a = Math.PI + Math.random()*Math.PI, r = 7 + Math.random()*14; c.prop(['rock_largeA', 'rock_tallA', 'rock_largeE', 'rock_tallG'][k % 4], Math.cos(a)*r, -.3, Math.sin(a)*r - 4, 3 + Math.random()*3, a).traverse(o => { if (o.isMesh) o.material = toon('#3a2a24'); }); }
+    const heat = new THREE.PointLight('#ff6a1a', 30, 30); heat.position.set(0, 2, 0); c.add(heat);
+    const m = await c.mon(d.mon, 3.6); m.wrap.position.set(0, -4.5, -1); m.wrap.rotation.y = 0;
+    const bubbles = () => { if (Math.random() < .6) c.fx.emit({at:V((Math.random() - .5)*12, -.1, -3 + (Math.random() - .5)*8), v:V(0, 2.5, 0), n:1, life:.8, grav:5, c0:'#fff2a0', c1:'#ff4a12', s0:.25, s1:.06, glow:true}); };
+    return {title:d.title, shots:[
+      {d:2.0, from:V(0, 3, 13), to:V(0, 2.4, 10), look:V(0, 0, -2), tick:(dt) => { lavaT.offset.x += dt*.03; bubbles(); heat.intensity = 30 + Math.sin(c.t*4)*8; }},
+      {d:1.6, from:V(2, 1, 4), to:V(1.6, .9, 3.4), look:V(0, 0, -1), enter:() => { Sound && Sound.play('hit_heavy'); }, tick:() => { lavaT.offset.x += .002; bubbles(); bubbles(); c.fx.shakeIt(.08, .2); }},
+      {d:2.4, from:V(0, 1.2, 9), to:V(0, 1.8, 10.5), look:V(0, 2.2, -1), enter:() => { m.play(m.has('roar') ? 'roar' : 'glad', true); Sound && Sound.play('fx_fire'); c.fx.shakeIt(.4, .8); },
+        tick:(dt, k) => { lavaT.offset.x += .002; m.wrap.position.y = -4.5 + 4.5*ease(Math.min(1, k*1.3)); for (let n = 0; n < 3; n++) c.fx.emit({at:V((Math.random() - .5)*4, 0, -1 + (Math.random() - .5)*3), v:V((Math.random() - .5)*3, 6 + Math.random()*4, (Math.random() - .5)*3), n:1, life:1.1, grav:9, c0:'#fff2a0', c1:'#ff3a0a', s0:.3, s1:.08, glow:true}); }},
+      {d:2.8, from:V(3, .6, 7.5), to:V(2.2, .8, 6.6), look:V(0, 3, -1), enter:() => { m.play(m.has('roar') ? 'roar' : 'glad', true); c.fx.flash(V(0, 8, 0), '#fff6c0', 30, .6); Sound && Sound.play('fx_boom'); L.h.intensity = 2.2; L.d.intensity = 3; },
+        tick:() => { bubbles(); L.h.intensity += (1.3 - L.h.intensity)*.02; if (Math.random() < .5) c.fx.emit({at:V((Math.random() - .5)*10, 6, (Math.random() - .5)*6), v:V(0, -2, 0), n:1, life:1.2, c0:'#fff6c0', c1:'#ffb03a', s0:.12, s1:.02, glow:true}); }}
+    ]};
+  },
+
+  /* 가이오가: 폭풍 치는 밤바다 밑에서 붉은 문양이 빛나고, 바다를 가르며 떠오른다 */
+  async kyogre(c, d, Sound){
+    c.sc.fog = new THREE.Fog('#1c2e52', 12, 70); c.sky('#2a4478', '#0c1830'); const L = c.light('#a8c4ff', '#16244a', 1.3, '#c8dcff', 1.2, V(-4, 10, 6));
+    const flash = new THREE.PointLight('#e8e0ff', 0, 80); flash.position.set(-6, 16, -14); c.add(flash);
+    const seaG = new THREE.PlaneGeometry(120, 120, 80, 80); seaG.rotateX(-Math.PI/2); const sea = new THREE.Mesh(seaG, new THREE.MeshPhongMaterial({color:'#1d5a96', shininess:90, specular:'#bfdcff', transparent:true, opacity:.9})); c.add(sea);
+    const sp = seaG.attributes.position, s0 = Float32Array.from(sp.array);
+    c.upd.push((dt, t) => { for (let k = 0; k < sp.count; k++){ const x = s0[k*3], z = s0[k*3 + 2]; sp.setY(k, Math.sin(x*.3 + t*1.6)*.35 + Math.cos(z*.25 + t*1.2)*.35); } sp.needsUpdate = true; });
+    const markT = canvasTex(256, 256, (g, w) => { g.strokeStyle = '#ff4a6a'; g.lineCap = 'round'; g.shadowColor = '#ff2a4a'; g.shadowBlur = 16; g.lineWidth = 14;
+      g.beginPath(); g.moveTo(40, 128); g.bezierCurveTo(70, 60, 186, 60, 216, 128); g.stroke(); g.beginPath(); g.moveTo(60, 160); g.bezierCurveTo(100, 210, 156, 210, 196, 160); g.stroke();
+      g.lineWidth = 10; for (const sx of [-1, 1]){ g.beginPath(); g.moveTo(128 + sx*30, 110); g.lineTo(128 + sx*70, 100); g.lineTo(128 + sx*95, 140); g.stroke(); } g.beginPath(); g.arc(128, 128, 18, 0, 7); g.stroke(); });
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({map:markT, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false, depthTest:false})); glow.rotation.x = -Math.PI/2; glow.position.set(0, -.2, -1); glow.renderOrder = 5; c.add(glow);
+    const m = await c.mon(d.mon, 3.4); m.wrap.position.set(0, -5, -1);
+    const rain = () => { for (let n = 0; n < 5; n++) c.fx.emit({at:V((Math.random() - .5)*14, 8, (Math.random() - .5)*10), v:V(-1, -16, 0), n:1, life:.6, c0:'#e6f4ff', c1:'#8fc4ff', s0:.06, s1:.06}); };
+    const storm = () => { flash.intensity *= .85; if (Math.random() < .03){ flash.intensity = 60; c.fx.bolt(V((Math.random() - .5)*16, 18, -16), V((Math.random() - .5)*10, 0, -14), '#e8e0ff'); Sound && Sound.play('fx_zap', {vol:.4}); } };
+    return {title:d.title, shots:[
+      {d:2.0, from:V(0, 3, 14), to:V(0, 2.5, 11), look:V(0, 1, -4), tick:() => { rain(); storm(); }},
+      {d:1.8, from:V(0, 5, 4), to:V(0, 4.4, 3.2), look:V(0, 0, -1), tick:(dt, k) => { rain(); storm(); glow.material.opacity = Math.min(.8, k); glow.scale.setScalar(1 + Math.sin(c.t*6)*.06); }},
+      {d:2.4, from:V(0, 1.4, 9), to:V(0, 2, 11), look:V(0, 2, -1), enter:() => { Sound && Sound.play('fx_water'); c.fx.shakeIt(.35, .7); glow.visible = false; m.play(m.has('roar') ? 'roar' : 'glad', true); },
+        tick:(dt, k) => { rain(); storm(); m.wrap.position.y = -5 + 5.4*ease(Math.min(1, k*1.3)); for (let n = 0; n < 4; n++) c.fx.emit({at:V((Math.random() - .5)*5, .2, -1 + (Math.random() - .5)*3), v:V((Math.random() - .5)*4, 5 + Math.random()*5, (Math.random() - .5)*4), n:1, life:1, grav:9, c0:'#ffffff', c1:'#8fc4ff', s0:.3, s1:.1}); }},
+      {d:2.8, from:V(3.2, .8, 7), to:V(2.4, 1, 6), look:V(0, 2.4, -1), enter:() => { m.play(m.has('roar') ? 'roar' : 'glad', true); flash.intensity = 80; Sound && Sound.play('fx_boom'); },
+        tick:() => { rain(); rain(); storm(); }}
+    ]};
+  },
+
+  /* 레쿠쟈: 구름 위 하늘기둥 꼭대기에 똬리를 틀고 있다가 깨어나 포효하고 급강하 */
+  async rayquaza(c, d, Sound){
+    c.sc.fog = new THREE.Fog('#bfe0ff', 20, 90); c.sky('#2a6ad8', '#d8f0ff'); c.light('#ffffff', '#6a8ab8', 1.1, '#fff4e0', 1.8, V(4, 12, 6));
+    const clouds = new THREE.Group(); c.add(clouds);
+    for (let k = 0; k < 60; k++){ const p = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), toon('#ffffff')); const a = Math.random()*Math.PI*2, r = 4 + Math.random()*30; p.position.set(Math.cos(a)*r, -7.5 + Math.random()*1.2, Math.sin(a)*r); p.scale.setScalar(2.2 + Math.random()*2.5); clouds.add(p); }
+    const stone = toon('#a89a86'), dark = toon('#7a6e60');
+    for (let k = 0; k < 6; k++){ const t = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.4, 2, 12), k % 2 ? stone : dark); t.position.y = -2 - k*2; t.castShadow = true; c.add(t); }
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.4, .4, 12), stone); top.position.y = -.9; c.add(top);
+    for (let k = 0; k < 8; k++){ const b = new THREE.Mesh(new THREE.BoxGeometry(.5, 1, .5), dark); const a = k/8*Math.PI*2; b.position.set(Math.cos(a)*3.3, -.3, Math.sin(a)*3.3); c.add(b); }
+    const m = await c.mon(d.mon, 3.2); m.wrap.position.set(0, -.7, 0); m.play(m.has('sleeploop') ? 'sleeploop' : 'idle');
+    return {title:d.title, shots:[
+      {d:2.4, from:V(10, -2.5, 12), to:V(7, 1.5, 9), look:V(0, -4, 0), lookTo:V(0, 0, 0), tick:() => { clouds.rotation.y += .0015; }},
+      {d:1.8, from:V(2, .6, 3), to:V(1.6, .6, 2.6), look:V(0, .4, 0), tick:(dt, k, T) => { clouds.rotation.y += .0015; if (T > 1 && !c.woke){ c.woke = 1; m.play(m.has('battleidle') ? 'battleidle' : 'idle'); c.fx.flash(V(0, 1, 1), '#fff36b', 10, .4); Sound && Sound.play('fx_beam'); } }},
+      {d:2.2, from:V(0, 1.2, 8), to:V(0, 1.8, 9), look:V(0, 1.6, 0), enter:() => { m.play(m.has('roar') ? 'roar' : 'glad', true); Sound && Sound.play('fx_wind'); c.fx.shakeIt(.3, .6); c.fx.ring(V(0, 1, 0), '#8fff6a', {r1:8, dur:.7}); },
+        tick:() => { clouds.rotation.y += .003; if (Math.random() < .8) c.fx.emit({at:V((Math.random() - .5)*4, Math.random()*4, (Math.random() - .5)*3), v:V(0, 2, 0), n:1, life:.8, c0:'#ffffff', c1:'#6aff8a', s0:.16, s1:.02, glow:true}); }},
+      {d:2.6, from:V(1.5, 1.5, 7), to:V(1.2, 1.8, 6), look:V(0, 1.5, 2), enter:() => { m.play('walk'); Sound && Sound.play('fx_wind', {rate:.7}); },
+        tick:(dt, k) => { m.wrap.position.set(0, -.7 + k*2, k*6); m.wrap.rotation.x = k*.3; if (Math.random() < .9) c.fx.emit({at:m.wrap.position.clone().add(V((Math.random() - .5)*2, 1, -1)), n:1, life:.6, c0:'#ffffff', c1:'#6aff8a', s0:.2, s1:.02, glow:true}); }}
+    ]};
+  },
+
+  /* 레지: 점자가 새겨진 고대 석실에서 점들이 하나씩 빛나고 벽이 열리며 걸어 나온다 */
+  async regi(c, d, Sound){
+    const col = {regirock:'#ffb03a', regice:'#9feaff', registeel:'#ff4a6a'}[d.mon] || '#ffb03a';
+    c.sc.fog = new THREE.Fog('#0e0a08', 8, 30); c.sky('#1a1410', '#050302'); c.light('#d8c8a8', '#2a2018', 1, '#ffe8c0', 1, V(2, 8, 6)); for (const sx of [-1, 1]){ const t = new THREE.PointLight('#ff9a4a', 10, 9); t.position.set(sx*2.6, 3.2, -2.8); c.add(t); c.box(.18, .6, .18, '#3a2a1a', sx*2.6, 2.7, -3.5); }
+    const fl = c.ground('#4a3e32', 30);
+    const wall = c.box(14, 7, .6, '#5a4a3a', 0, 3.5, -4); const door = c.box(3.4, 4.2, .4, '#6a5a48', 0, 2.1, -3.6);
+    const dots = [];
+    for (let k = 0; k < 24; k++){ const dm = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), glowM(col, 0)); const row = Math.floor(k/8), cc = k % 8; dm.position.set(-1.75 + cc*.5, 5.9 - row*.5, -3.62); c.add(dm); dots.push(dm); }
+    const eyesLight = new THREE.PointLight(col, 0, 10); eyesLight.position.set(0, 2.4, -2); c.add(eyesLight);
+    const m = await c.mon(d.mon, 2.8); m.wrap.position.set(0, 0, -6); m.wrap.visible = false;
+    return {title:d.title, shots:[
+      {d:2.4, from:V(0, 2.4, 9), to:V(0, 2.4, 7), look:V(0, 3, -4), tick:(dt, k) => { dots.forEach((dm, i) => dm.material.opacity = k*24 > i ? .9 : 0); if (Math.random() < .2) Sound && Sound.play('tick', {vol:.3, rate:.6}); }},
+      {d:2.0, from:V(-2, 1.6, 4.5), to:V(-1.6, 1.6, 4), look:V(0, 2, -3.6), enter:() => { Sound && Sound.play('hit_heavy'); c.fx.shakeIt(.25, 1.2); },
+        tick:(dt, k) => { door.position.y = 2.1 - k*4.4; if (Math.random() < .5) c.fx.emit({at:V((Math.random() - .5)*3.4, .1, -3.4), v:V(0, 1, .6), n:1, life:1, smoke:true, c0:'#8a7a6a', c1:'#4a3e32', s0:.4, s1:1, a:.5}); }},
+      {d:2.2, from:V(0, 1.4, 5), to:V(0, 1.5, 4.2), look:V(0, 1.6, -3), enter:() => { m.wrap.visible = true; m.play('walk'); eyesLight.intensity = 8; },
+        tick:(dt, k) => { m.wrap.position.z = -4.6 + k*3.8; eyesLight.position.z = m.wrap.position.z + 1; if (k > .3 && Math.random() < .3){ c.fx.shakeIt(.12, .15); } }},
+      {d:2.6, from:V(2, .6, 5), to:V(1.6, .8, 4.2), look:V(0, 2, -1), enter:() => { m.play(m.has('roar') ? 'roar' : 'glad', true); Sound && Sound.play(d.mon === 'regice' ? 'fx_ice' : d.mon === 'registeel' ? 'fx_metal' : 'fx_rock'); c.fx.flash(V(0, 2, 0), col, 12, .4); },
+        tick:() => { if (Math.random() < .7) c.fx.emit({at:V((Math.random() - .5)*3, Math.random()*3, -1 + (Math.random() - .5)*2), v:V(0, 1, 0), n:1, life:.9, c0:'#ffffff', c1:col, s0:.14, s1:.02, glow:true}); }}
+    ]};
+  },
+
+  /* 라티아스·라티오스: 노을 진 바다 위를 낮게 날며 물보라를 일으킨다 */
+  async lati(c, d, Sound){
+    c.sc.fog = new THREE.Fog('#ffb88a', 20, 90); c.sky('#ff9a6a', '#ffe0b0'); c.light('#ffe8d0', '#6a4a5a', 1.1, '#ffc890', 1.6, V(-8, 6, -10));
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshPhongMaterial({color:'#3a6a9a', shininess:120, specular:'#ffd0a0'})); sea.rotation.x = -Math.PI/2; c.add(sea);
+    const sun = new THREE.Mesh(new THREE.SphereGeometry(6, 24, 16), new THREE.MeshBasicMaterial({color:'#fff0c0', fog:false})); sun.position.set(-20, 6, -90); c.add(sun);
+    const m = await c.mon(d.mon, 2.2); m.play('walk');
+    const wake = () => { if (Math.random() < .9) c.fx.emit({at:m.wrap.position.clone().setY(.1), v:V((Math.random() - .5)*2, 2.5, 0), n:2, spread:.6, life:.7, grav:7, c0:'#ffffff', c1:'#a8d8ff', s0:.18, s1:.05}); };
+    return {title:d.title, shots:[
+      {d:2.2, from:V(0, 2, 10), to:V(0, 2.2, 9), look:V(0, 1.5, -20), tick:(dt, k) => { m.wrap.position.set(-6 + k*3, 1.2, -40 + k*30); m.wrap.rotation.y = .1; wake(); }},
+      {d:1.4, from:V(1.6, 1.2, 3), to:V(1.6, 1.2, 3), look:V(0, 1.2, 0), tick:(dt, k) => { m.wrap.position.set(-.6, 1.1, -8 + k*16); m.wrap.rotation.y = 0; wake(); }, enter:() => { Sound && Sound.play('fx_wind'); }},
+      {d:2.0, from:V(5, 1.4, 0), to:V(5, 1.6, -8), look:V(0, 1.2, 0), lookTo:V(0, 1.2, -8), tick:(dt, k) => { m.wrap.position.set(0, 1.2 + Math.sin(k*6)*.2, -k*8); m.wrap.rotation.y = Math.PI; wake(); }},
+      {d:2.6, from:V(1.4, 1.6, -5), to:V(1.1, 1.7, -5.8), look:V(0, 1.5, -9), enter:() => { m.wrap.position.set(0, 1.4, -9); m.wrap.rotation.y = 0; m.play('glad', true); Sound && Sound.play('sparkle'); },
+        tick:() => { m.wrap.position.y = 1.4 + Math.sin(c.t*2.4)*.15; if (Math.random() < .5) c.fx.emit({at:m.wrap.position.clone().add(V((Math.random() - .5)*2, Math.random(), (Math.random() - .5))), n:1, life:.8, c0:'#ffffff', c1:d.mon === 'latias' ? '#ff8ab0' : '#8ab0ff', s0:.12, s1:.02, glow:true}); }}
+    ]};
+  },
+
+  /* 지라치: 천년혜성이 지나가는 밤, 바위 위 빛나는 고치에서 깨어난다 */
+  async jirachi(c, d, Sound){
+    c.sc.fog = new THREE.Fog('#0a1030', 15, 70); c.sky('#0a1440', '#1a2a5a'); c.light('#a8b8ff', '#1a2040', .8, '#d8e0ff', .9, V(-3, 10, 4));
+    c.ground('#2a4a3a', 60);
+    const starsG = new THREE.BufferGeometry(), pts = []; for (let k = 0; k < 500; k++){ const a = Math.random()*Math.PI*2, e = .1 + Math.random()*1.3; pts.push(Math.cos(a)*Math.cos(e)*150, Math.sin(e)*150, Math.sin(a)*Math.cos(e)*150); } starsG.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); c.add(new THREE.Points(starsG, new THREE.PointsMaterial({color:'#ffffff', size:1.5, sizeAttenuation:false, fog:false})));
+    const comet = new THREE.Group(); const head = new THREE.Mesh(new THREE.SphereGeometry(1.2, 16, 12), new THREE.MeshBasicMaterial({color:'#fff8d8', fog:false})); comet.add(head);
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(1.2, 22, 16, 1, true), new THREE.MeshBasicMaterial({color:'#bfe0ff', transparent:true, opacity:.35, blending:THREE.AdditiveBlending, depthWrite:false, fog:false})); tail.rotation.z = Math.PI/2; tail.position.x = 11; comet.add(tail); comet.position.set(60, 40, -100); c.add(comet);
+    c.prop('rock_largeA', 0, 0, 0, 2.6, 0).traverse(o => { if (o.isMesh) o.material = toon('#8a8f99'); });
+    const cocoon = new THREE.Mesh(new THREE.SphereGeometry(.42, 24, 16), new THREE.MeshPhongMaterial({color:'#fff4b0', emissive:'#c8a020', emissiveIntensity:.4, transparent:true, opacity:.85, shininess:120})); cocoon.position.set(0, 1.6, 0); c.add(cocoon);
+    const m = await c.mon(d.mon, 1.2); m.wrap.position.set(0, 1.2, 0); m.wrap.scale.setScalar(.01); m.play(m.has('sleeploop') ? 'sleeploop' : 'idle');
+    return {title:d.title, shots:[
+      {d:2.6, from:V(0, 1.6, 9), to:V(0, 2.2, 8), look:V(0, 8, -20), tick:(dt, k) => { comet.position.set(60 - k*110, 40 - k*8, -100); }},
+      {d:1.8, from:V(1.8, 2.2, 6), to:V(1.5, 2.1, 5.2), look:V(0, 1.4, 0), tick:(dt, k) => { cocoon.material.emissiveIntensity = .4 + k*1.2 + Math.sin(c.t*10)*.2; if (Math.random() < .5) c.fx.emit({at:V((Math.random() - .5)*1.2, 1.6 + (Math.random() - .5)*1.2, (Math.random() - .5)), n:1, life:.8, c0:'#ffffff', c1:'#ffe680', s0:.12, s1:.02, glow:true}); }},
+      {d:2.8, from:V(1.6, 1.6, 4), to:V(1.2, 1.7, 3.3), look:V(0, 1.6, 0), enter:() => { cocoon.visible = false; c.fx.flash(V(0, 1.6, 1), '#fff6c0', 12, .5); c.fx.emit({at:V(0, 1.6, 0), n:60, spread:2.5, life:.8, c0:'#ffffff', c1:'#ffe680', s0:.16, s1:.02, glow:true}); Sound && Sound.play('sparkle'); m.wrap.scale.setScalar(1); m.play('glad', true); },
+        tick:() => { m.wrap.position.y = 1.4 + Math.sin(c.t*2)*.12; if (Math.random() < .6) c.fx.emit({at:m.wrap.position.clone().add(V((Math.random() - .5)*1.4, Math.random()*1.2, (Math.random() - .5))), n:1, life:.9, c0:'#ffffff', c1:'#ffe680', s0:.1, s1:.02, glow:true}); }}
+    ]};
+  },
+
+  /* 지라치의 소원: 별비가 쏟아지고 내 포켓몬이 빛에 싸여 하늘로 떠올라 사라진다 */
+  async wish(c, d, Sound){
+    c.sc.fog = new THREE.Fog('#0a1030', 15, 70); c.sky('#0a1440', '#2a3a7a'); c.light('#c8d0ff', '#1a2040', 1, '#e8ecff', 1, V(-3, 10, 4)); c.ground('#2a4a3a', 60);
+    const J = await c.mon('jirachi', 1.1), P = await c.mon(d.monA, 1.4); J.wrap.position.set(.9, 2.2, -.4); P.wrap.position.set(-.4, 0, 0); P.wrap.rotation.y = .5;
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 14, 24, 1, true), glowM('#fff6c0', 0)); pillar.position.set(-.4, 7, 0); c.add(pillar);
+    return {title:d.title, shots:[
+      {d:1.8, from:V(.4, 2.3, 4.6), to:V(.4, 2.3, 4), look:V(.9, 2.1, -.4), enter:() => { J.play('glad', true); Sound && Sound.play('sparkle'); }, tick:() => { J.wrap.position.y = 2.2 + Math.sin(c.t*2.5)*.12; }},
+      {d:2.4, from:V(0, 1.6, 6), to:V(0, 2.2, 7), look:V(0, 2, 0), tick:(dt, k) => { for (let n = 0; n < 3; n++) c.fx.emit({at:V((Math.random() - .5)*10, 9, (Math.random() - .5)*6), v:V(-1, -7, 0), n:1, life:1.3, c0:'#ffffff', c1:'#ffe680', s0:.14, s1:.03, glow:true}); pillar.material.opacity = k*.5; }},
+      {d:2.6, from:V(1.4, 1.4, 4.6), to:V(1.2, 2.4, 5.4), look:V(-.4, 1.4, 0), lookTo:V(-.4, 4, 0), enter:() => { P.play('glad', true); Sound && Sound.play('fx_beam'); },
+        tick:(dt, k) => { P.wrap.position.y = k*k*6; P.wrap.scale.setScalar(Math.max(.01, 1 - k*.8)); pillar.material.opacity = .5 + Math.sin(c.t*8)*.1; if (Math.random() < .8) c.fx.emit({at:P.wrap.position.clone().add(V((Math.random() - .5), .5, (Math.random() - .5))), n:1, life:.8, c0:'#ffffff', c1:'#fff3a0', s0:.14, s1:.02, glow:true}); }}
+    ]};
+  },
+
   /* 나옹: 골목에서 동전을 튕기다가 부적이 빛나며 코인 비 */
   async payday(c, d, Sound){
     c.sc.fog = new THREE.Fog('#f2c890', 12, 40); c.sky('#ffb070', '#ffe8c0'); c.light('#fff0d8', '#6a4a3a', 1.0, '#ffd8a0', 1.6, V(-6, 7, 4));
