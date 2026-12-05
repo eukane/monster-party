@@ -9,48 +9,19 @@ export const KIND = {
   trade:{c:'#8f5cf0',t:'교환',name:'교환소',d:'다른 사람과 포켓몬을 맞바꾸자고 제안해요. 거절당하면 코인 3을 줘요'},
   villain:{c:'#33323f',t:'말썽',name:'말썽단',d:'꼴찌가 두목이 되고, 이번 턴 미니게임은 두목 vs 나머지 셋'},
   luck:{c:'#ef5fc4',t:'?',name:'행운',d:'룰렛을 돌려 8가지 중 하나가 일어나요'},
+  flute:{c:'#3a68d8',t:'피리',name:'포켓몬 피리',d:'자고 있는 잠만보를 깨워요. 잠만보는 다른 길로 옮겨 가서 그 길을 막고 다시 자요'},
   gym:{c:'conic-gradient(#5cbf3a,#3a8eea,#f6c90e,#f2742b,#6a5ae0,#5cbf3a)',t:'',name:'체육관',d:'빛기둥이 선 곳에서 코인 8을 내고 관장과 배틀! 이기면 배지. 약점 타입 포켓몬을 잡아 두면 유리해요'}
 };
 
-export const GYM = {
-  2:{type:'풀',c:'#4fae2f',weak:['불꽃','얼음','독','비행','벌레']},
-  9:{type:'물',c:'#2f80dd',weak:['풀','전기']},
-  12:{type:'페어리',c:'#e77fca',weak:['독','강철']},
-  15:{type:'전기',c:'#e8b800',weak:['땅']},
-  18:{type:'에스퍼',c:'#e64a70',weak:['벌레','고스트','악']},
-  21:{type:'불꽃',c:'#ee6a1f',weak:['물','땅','바위']},
-  24:{type:'바위',c:'#a8955a',weak:['물','풀','격투','땅','강철']},
-  29:{type:'드래곤',c:'#5d4dd6',weak:['얼음','드래곤','페어리']}
-};
-export const GYM_NODES = Object.keys(GYM).map(Number);
+// 지방마다 바뀌는 말판 상태(board.js·regions.js가 채움). 배열·객체는 제자리에서 바꾼다
+export const GYM = {};             // 칸 번호 → 체육관 정보
+export const GYM_NODES = [];
 export const BADGE_PRICE = 20;
-
-// 0~31 큰 고리, 32~35 지름길 A, 36~39 지름길 B
-export const KINDS = ['blue','blue','gym','shop','blue','grass','blue','villain','grass','gym','trade','grass','gym','luck','blue','gym','grass','shop','gym','villain','blue','gym','trade','grass','gym','red','grass','luck','blue','gym','grass','red',
-  'luck','red','villain','blue','blue','red','grass','blue'];
-
-export const ZONES = [
-  {name:'초원',from:0,to:6,g:'#7cc653'},
-  {name:'해안',from:7,to:13,g:'#e9d38e'},
-  {name:'도시',from:14,to:19,g:'#b8bccb'},
-  {name:'화산',from:20,to:25,g:'#9f5a46'},
-  {name:'용의 계곡',from:26,to:31,g:'#8f7bd0'}
-];
-export const zoneOf = i => i>=32 ? (i<36 ? 0 : 4) : ZONES.findIndex(z => i>=z.from && i<=z.to);
-export const NEXT = i => {
-  if (i<32){ const n=[(i+1)%32]; if(i===4) n.push(32); if(i===20) n.push(36); return n; }
-  if (i===35) return [14]; if (i===39) return [27]; return [i+1];
-};
-
-export const POS = [];
-for (let i=0;i<32;i++){
-  const a = Math.PI/2 + i/32*Math.PI*2, c=Math.cos(a), s=Math.sin(a);
-  const R = 13 + Math.sin(i*1.7)*0.55;
-  POS.push(new THREE.Vector3(Math.sign(c)*Math.abs(c)**0.72*R, 0, Math.sign(s)*Math.abs(s)**0.72*R));
-}
-{ const chord = (a,b,k) => { for (let t=1;t<=4;t++){ const p=POS[a].clone().lerp(POS[b],t/5); p.multiplyScalar(0.8); POS[k+t-1]=p; } };
-  chord(4,14,32); chord(20,27,36); }
-export const TILE_Y = 0.32;
+export const POS = [], KINDS = [], NEXTS = [], ZONE_OF = [], OUT = [], BOARD = {};
+export const ZONES = [0, 1, 2, 3, 4].map(() => ({name:'', g:'#8ccf5c', road:'#d9b98a'}));
+export const zoneOf = i => ZONE_OF[i] ?? 0;
+export const NEXT = i => NEXTS[i] || [];
+export const TILE_Y = 0.16;
 
 export const PLAYERS = [
   {name:'1P',mon:'파이리',file:'charmander',c:'#ff6a3d',key:'q'},
@@ -148,11 +119,7 @@ export const BATTLE = {
   fee:8, maxRounds:10
 };
 // 관장 포켓몬: 체육관 타입마다 [선봉, 에이스(배지가 많아지면)]
-export const GYM_TEAM = {
-  2:{lead:['skiddo','bellsprout'], ace:'bellsprout'}, 9:{lead:['poliwag'], ace:'lapras'}, 12:{lead:['flabebe','clefairy'], ace:'xerneas'},
-  15:{lead:['magnemite'], ace:'zapdos'}, 18:{lead:['inkay','jynx'], ace:'mewtwo'}, 21:{lead:['litleo'], ace:'moltres'},
-  24:{lead:['geodude','diglett'], ace:'geodude'}, 29:{lead:['dratini'], ace:'zygarde_50'}
-};
+export const GYM_TEAM = {};
 export const WILD_HP = {common:100, rare:150, legend:240};
 
 // 상점 아이템

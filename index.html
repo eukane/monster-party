@@ -306,7 +306,7 @@ body.inBattle #hudTop,body.inBattle .legend,body.inBattle #ctrl{display:none!imp
 <!-- 시작 화면 -->
 <div id="title"><div>
   <h1>몬스터 파티</h1>
-  <div class="sub">무지개 지방 배지 대작전</div>
+  <div class="sub">포켓몬 지방 배지 대작전</div>
   <div class="chips"><span style="--c:#ff6a3d">1P 파이리</span><span style="--c:#2f8cff">2P 개구마르</span><span style="--c:#22a85a">3P 이상해씨</span><span style="--c:#9b6bff">4P 미끄메라</span></div>
   <div id="loadBox"><div class="track"><div id="fill"></div></div><div id="loadTxt">말판을 펼치는 중</div></div>
   <div id="lobby" hidden>
@@ -315,14 +315,12 @@ body.inBattle #hudTop,body.inBattle .legend,body.inBattle #ctrl{display:none!imp
       <button class="btn main" id="lbCreate">방 만들기</button>
       <div class="lbJoin" id="lbJoinBox"><input id="lbCode" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="방 코드 4글자" aria-label="방 코드"><button class="btn" id="lbJoinBtn">참가</button></div>
       <button class="btn" id="lbResume" hidden>이어하기</button>
-      <div class="lbTurns" id="lbRegion2"><span>지방</span><button class="btn sm" data-r="rainbow">무지개</button><button class="btn sm" data-r="kanto">관동</button></div>
       <details class="lbLocal"><summary>한 기기로 하기</summary><div class="row" id="lbLocal"><button class="btn sm" data-n="1">나 + CPU 3</button><button class="btn sm" data-n="2">2명</button><button class="btn sm" data-n="3">3명</button><button class="btn sm" data-n="4">4명</button></div></details>
     </div>
     <div id="lbRoom" hidden>
       <div class="lbCode">방 코드 <b id="lbCodeTxt"></b></div>
       <button class="btn sm" id="lbShare">초대 링크 보내기</button>
       <ul id="lbSeats"></ul>
-      <div class="lbTurns" id="lbRegion"><span>지방</span><button class="btn sm" data-r="rainbow">무지개</button><button class="btn sm" data-r="kanto">관동</button></div>
       <div class="lbTurns" id="lbTurns"><span>판 길이</span><button class="btn sm" data-t="10">10턴</button><button class="btn sm" data-t="15">15턴</button><button class="btn sm" data-t="20">20턴</button></div>
       <button class="btn main" id="lbStart" hidden>게임 시작</button>
       <p id="lbNote"></p>

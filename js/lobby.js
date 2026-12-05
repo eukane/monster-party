@@ -10,7 +10,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const store = {get:k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set:(k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }};
 
 export function setupLobby(G){
-  let started = false, turns = +(QS.get('turns') || 0) || MAXTURN, resumeSave = null, region = QS.get('region') || 'rainbow';
+  let started = false, turns = +(QS.get('turns') || 0) || MAXTURN, resumeSave = null, region = QS.get('region') || null; // 지방은 시작할 때 무작위
   const rejoin = new Set();
   const seats = () => Net.seats;
 
@@ -33,15 +33,11 @@ export function setupLobby(G){
     }).join('');
     $('lbSeats').querySelectorAll('button').forEach(b => b.onclick = () => Net.toHost({t:'sit', i:+b.dataset.i}));
     $('lbTurns').querySelectorAll('button').forEach(b => { b.classList.toggle('on', +b.dataset.t === turns); b.disabled = Net.mode !== 'host' || started; });
-    $('lbRegion').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.r === region); b.disabled = Net.mode !== 'host' || started; });
   }
   const lobbyMsg = () => ({t:'lobby', seats:seats(), turns, region, code:Net.code});
   const pushLobby = () => { Net.broadcast(lobbyMsg()); renderSeats(); };
   const pushSeats = () => { Net.broadcast({t:'seats', seats:seats()}); G.seatsChanged(); renderSeats(); };
   $('lbTurns').querySelectorAll('button').forEach(b => b.onclick = () => { turns = +b.dataset.t; pushLobby(); });
-  $('lbRegion').querySelectorAll('button').forEach(b => b.onclick = () => { region = b.dataset.r; pushLobby(); });
-  const drawR2 = () => $('lbRegion2').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.r === region));
-  $('lbRegion2').querySelectorAll('button').forEach(b => b.onclick = () => { region = b.dataset.r; drawR2(); }); drawR2();
 
   function showRoom(){
     $('lbHome').hidden = true; $('lbRoom').hidden = false;
