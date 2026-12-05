@@ -20,6 +20,40 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#7cc8f2;color:var(--ink);font:16px/1.5 "Gowun Dodum",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 button{font:inherit;color:inherit;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#evCard{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.6);opacity:0;pointer-events:none;z-index:60;width:min(330px,86vw);background:#fff;border:4px solid #1d1a26;border-radius:22px;box-shadow:0 8px 0 #1d1a26,0 0 40px rgba(0,0,0,.25);padding:14px 16px 16px;text-align:center;transition:transform .28s cubic-bezier(.2,1.6,.4,1),opacity .2s}
+#evCard.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#evCard .evTop{font:16px Jua,sans-serif;color:#fff;background:var(--c,#444);display:inline-block;padding:3px 14px;border-radius:999px;margin-bottom:8px;transition:background .2s}
+#evCard .evReel{font:28px Jua,sans-serif;color:#1d1a26;height:44px;line-height:44px;overflow:hidden}
+#evCard .evReel i{font-style:normal;display:inline-block;width:38px;height:38px;line-height:38px;border-radius:50%;background:var(--c,#444);color:#fff;margin-right:8px;font-size:22px;vertical-align:middle}
+#evCard.hit .evReel{animation:evPop .4s}
+#evCard .evDesc{font:15px/1.45 Jua,sans-serif;color:#3a3646;min-height:22px;margin-top:6px}
+@keyframes evPop{0%{transform:scale(1.4)}100%{transform:scale(1)}}
+
+#cutin{position:fixed;inset:0;z-index:70;pointer-events:none;display:none;overflow:hidden}
+#cutin.on{display:block}
+#cutin .ciFlash{position:absolute;inset:0;background:#fff;opacity:0}
+#cutin.go .ciFlash{animation:ciFlash .45s ease-out}
+#cutin .ciBar{position:absolute;left:0;right:0;height:9vh;background:#0d0b14;transform:scaleY(0);transition:transform .3s}
+#cutin .ciBar.top{top:0;transform-origin:top} #cutin .ciBar.bot{bottom:0;transform-origin:bottom}
+#cutin.go .ciBar{transform:scaleY(1)}
+#cutin .ciBand{position:absolute;left:-10%;width:120%;transform:skewY(-7deg) translateX(-110%);display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 6px 0 rgba(0,0,0,.35)}
+#cutin .ciBand.a{top:13vh;height:7vh;background:#0d0b14;color:var(--c1);font:min(5vw,26px) Jua,sans-serif;letter-spacing:.06em}
+#cutin .ciBand.b{bottom:22vh;height:13vh;background:linear-gradient(90deg,var(--c2),var(--c1),var(--c2));border-top:4px solid #fff;border-bottom:4px solid #fff;transform:skewY(-7deg) translateX(110%)}
+#cutin.go .ciBand.a{animation:ciInL .45s .08s cubic-bezier(.2,1.3,.4,1) forwards}
+#cutin.go .ciBand.b{animation:ciInR .45s .18s cubic-bezier(.2,1.3,.4,1) forwards}
+#cutin .ciTitle{font:min(11vw,58px) Jua,sans-serif;color:#fff;-webkit-text-stroke:2px #1d1a26;text-shadow:0 5px 0 #1d1a26;letter-spacing:.02em}
+#cutin .ciIcon{display:inline-block;width:min(12vw,58px);height:min(12vw,58px);line-height:min(12vw,58px);text-align:center;border-radius:50%;background:#fff;color:var(--c2);font:min(7vw,34px) Jua,sans-serif;border:4px solid #1d1a26}
+#cutin .ciSubWrap{position:absolute;left:0;right:0;bottom:11vh;text-align:center;opacity:0;padding:0 18px}
+#cutin .ciSub{display:inline-block;background:rgba(13,11,20,.82);color:#fff;font:min(4.4vw,20px)/1.4 Jua,sans-serif;padding:8px 16px;border-radius:14px;border:2px solid var(--c1)}
+#cutin.go .ciSubWrap{animation:ciFade .4s .55s forwards}
+#cutin.out .ciBand.a{animation:ciOutR .35s forwards} #cutin.out .ciBand.b{animation:ciOutL .35s forwards} #cutin.out .ciSubWrap{opacity:0} #cutin.out .ciFlash{animation:ciFlash .38s reverse}
+@keyframes ciFlash{0%{opacity:.95}100%{opacity:0}}
+@keyframes ciInL{from{transform:skewY(-7deg) translateX(-110%)}to{transform:skewY(-7deg) translateX(0)}}
+@keyframes ciInR{from{transform:skewY(-7deg) translateX(110%)}to{transform:skewY(-7deg) translateX(0)}}
+@keyframes ciOutR{from{transform:skewY(-7deg) translateX(0)}to{transform:skewY(-7deg) translateX(120%)}}
+@keyframes ciOutL{from{transform:skewY(-7deg) translateX(0)}to{transform:skewY(-7deg) translateX(-120%)}}
+@keyframes ciFade{to{opacity:1}}
 </style>
 </head>
 <body>
@@ -249,6 +283,8 @@ body.inBattle #hudTop,body.inBattle .legend,body.inBattle #ctrl{display:none!imp
 
 <details class="legend"><summary>칸 설명</summary><ul id="legendList"></ul></details>
 <div class="banner" id="banner"></div>
+<div id="cutin"><div class="ciFlash"></div><div class="ciBar top"></div><div class="ciBar bot"></div><div class="ciBand a"><span class="ciTag"></span></div><div class="ciBand b"><span class="ciIcon"></span><span class="ciTitle"></span></div><div class="ciSubWrap"><span class="ciSub"></span></div></div>
+<div id="evCard"><div class="evTop">이벤트 발생!</div><div class="evReel"></div><div class="evDesc"></div></div>
 
 <div class="hud bot" id="hudBot">
   <div class="msg" id="msg">준비 중이에요.</div>

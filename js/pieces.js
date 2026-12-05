@@ -39,7 +39,7 @@ export class Actor {
     });
     for (const [src, ol] of extra){ ol.position.copy(src.position); ol.quaternion.copy(src.quaternion); ol.scale.copy(src.scale); src.parent.add(ol); }
     model.scale.setScalar(s); model.position.y = -box.min.y * s;
-    this.model = model; this.height = height;
+    this.model = model; this.height = height; this.dims = {h:h*s, w:(wide || h)*s};
     this.wrap = new THREE.Group(); this.wrap.add(model);
     if (ringColor){
       const ring = new THREE.Mesh(new THREE.RingGeometry(.42, .53, 36), new THREE.MeshBasicMaterial({color:ringColor, transparent:true, opacity:.9, depthWrite:false}));

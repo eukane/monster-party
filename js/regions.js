@@ -1,6 +1,6 @@
 // 지방(맵) 데이터. 방장이 고른 지방을 판 시작 때 모든 기기에 똑같이 적용한다.
 // 이름·타입은 공식 한국어 표기 확인본 (관장·도시: 한국어 위키백과 관동지방 문서 등, 포켓몬: 한국어 도감 목록)
-import {GYM, GYM_NODES, GYM_TEAM, POOLS, NIGHT_POOLS, LEGENDS, MON, ZONES, TYPE_COLOR, effectiveness} from './data.js';
+import {GYM, GYM_NODES, GYM_TEAM, POOLS, NIGHT_POOLS, EVENT_MONS, LEGENDS, MON, ZONES, TYPE_COLOR, effectiveness} from './data.js';
 import {buildGraph} from './board.js';
 import KANTO from './boards/kanto.js';
 import JOHTO from './boards/johto.js';
@@ -39,7 +39,8 @@ export const REGIONS = {
       {common:['geodude','ponyta','vulpix','growlithe','diglett'], rare:['magmar','onix'], rareRate:.22},
       {common:['exeggcute','nidoranf','nidoranm','paras','venonat'], rare:['scyther','kangaskhan','dratini'], rareRate:.35}
     ],
-    legends:['articuno','zapdos','moltres','mewtwo','mew']
+    legends:['articuno','zapdos','moltres','mewtwo','mew'],
+    events:{top:['mewtwo'], sub:['articuno','zapdos'], myth:['mew']}
   }  ,
   johto:{name:'성도지방', sub:'2세대 · 관장 8명 · 낮과 밤', board:JOHTO,
     zones:['연두·도라지 숲길','바닷가·소용돌이섬','금빛·인주 거리','얼음샛길·검은먹','분노의 호수·자연공원'],
@@ -85,7 +86,8 @@ export const REGIONS = {
       {common:['sneasel','swinub','teddiursa','delibird'], rare:['houndour','larvitar','skarmory'], rareRate:.28},
       {common:['wooper','slowpoke','hoothoot','misdreavus'], rare:['gyarados','umbreon'], rareRate:.3}
     ],
-    legends:['hooh','raikou','entei','celebi']
+    legends:['hooh','raikou','entei','celebi'],
+    events:{top:['hooh'], sub:['raikou','entei'], myth:['celebi']}
   }
 };
 
@@ -103,6 +105,7 @@ export function applyRegion(key){
     GYM_TEAM[n] = {lead:g.lead, ace:g.ace, sig:true}; }
   POOLS.splice(0, POOLS.length, ...JSON.parse(JSON.stringify(R.pools))); LEGENDS.splice(0, LEGENDS.length, ...R.legends);
   NIGHT_POOLS.splice(0, NIGHT_POOLS.length, ...JSON.parse(JSON.stringify(R.nightPools || [])));
+  for (const k of ['top', 'sub', 'myth']) EVENT_MONS[k] = [...((R.events || {})[k] || [])];
   ZONES.forEach((z, k) => Object.assign(z, {name:R.zones[k]}, R.board.zoneLook[k]));
   return B;
 }

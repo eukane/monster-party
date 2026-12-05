@@ -24,7 +24,7 @@ const LEAF_GEO = (() => { const sh = new THREE.Shape(); sh.moveTo(0, -.12); sh.q
 const LEAF_MAT = new THREE.MeshLambertMaterial({color:'#5cb85c', emissive:'#1b5e20', side:THREE.DoubleSide});
 
 function roll(st, node){
-  const pool = (st.night && NIGHT_POOLS.length ? NIGHT_POOLS : POOLS)[zoneOf(node)], legendRate = st.turn >= (st.turns || MAXTURN) - 2 ? .15 : .05, r = rnd();
+  const pool = (st.night && NIGHT_POOLS.length ? NIGHT_POOLS : POOLS)[st.ev && st.ev.rain && rnd() < .45 ? 1 : zoneOf(node)], legendRate = st.turn >= (st.turns || MAXTURN) - 2 ? .15 : .05, r = rnd();
   if (r < legendRate) return {id:rpick(LEGENDS), r:'legend'};
   if (r < legendRate + pool.rareRate) return {id:rpick(pool.rare), r:'rare'};
   return {id:rpick(pool.common), r:'common'};

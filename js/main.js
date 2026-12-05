@@ -1,7 +1,7 @@
 // 게임 진행: 턴, 이동, 칸 효과, 체육관 배지, 카메라, 화면 표시
 // 온라인: 모든 기기가 같은 시드로 같은 계산을 하고, 고르는 순간(decide)만 그 자리 주인이 정해 모두에게 전한다.
 import * as THREE from 'three';
-import {KIND, GYM, GYM_NODES, BATTLE, KINDS, NEXT, POS, BOARD, ZONE_OF, TILE_Y, PLAYERS, MON, RARITY, MAXTURN, TYPE_COLOR, zoneOf, LINES, EXP_NEED, EVO_PTS, STAGE_H, ITEMS, BAG_MAX, AWARDS, BONUS_PTS} from './data.js';
+import {KIND, LEGENDS, EVENT_MONS, POOLS, ITEMS as ITEMS_ALL, GYM, GYM_NODES, BATTLE, KINDS, NEXT, POS, BOARD, ZONE_OF, TILE_Y, PLAYERS, MON, RARITY, MAXTURN, TYPE_COLOR, zoneOf, LINES, EXP_NEED, EVO_PTS, STAGE_H, ITEMS, BAG_MAX, AWARDS, BONUS_PTS} from './data.js';
 import {renderer, scene, cam, tiles, outward, setActiveGym, loadEnvironment, updateWorld, gyms, beam, toon, refreshGyms, buildWorld, builtBoard, groundH, setNight} from './world.js';
 import {edgeFrom} from './board.js';
 import {Actor, fetchMon, fetchMonSafe} from './pieces.js';
@@ -15,6 +15,7 @@ import {setupLobby} from './lobby.js';
 import {VFX} from './vfx.js';
 import {makeIcons, ICON} from './icons.js';
 import {getVenue} from './venues.js';
+import * as Ev from './events.js';
 import {applyRegion, REGIONS, currentRegion} from './regions.js';
 applyRegion(new URLSearchParams(location.search).get('region') || 'kanto'); // 첫 화면 배경용 기본 말판
 import {ZONES} from './data.js';
@@ -43,7 +44,7 @@ G.mine = seat => seat === 'host' ? Net.isHostSide() : Net.isLocal(seat);
 // 같은 시드와 자리 정보로 모든 기기가 똑같은 새 판을 만든다
 function newState(seed, turns, region = 'kanto'){
   RNG.seed(seed);
-  const st = {turn:1, cur:0, turns, region, snorlax:(BOARD.def.gates || [])[0] ? BOARD.def.gates[0].key : null, night:false, busy:false, moving:false, branch:false, branchAt:null, activeGym:null, lastGame:null, dice2:false, bossNext:null,
+  const st = {turn:1, cur:0, turns, region, snorlax:(BOARD.def.gates || [])[0] ? BOARD.def.gates[0].key : null, night:false, legend:null, legendSeen:false, ev:{}, turnsBase:turns, busy:false, moving:false, branch:false, branchAt:null, activeGym:null, lastGame:null, dice2:false, bossNext:null,
     players:PLAYERS.map((p, i) => ({...p, i, name:seatName(i), node:0, coins:10, badges:0, dex:[], stage:0, exp:START_XP, items:[], bonus:0, stats:{mini:0, catch:0, red:0, spent:0, steps:0, super:0, join:0}})),
     slime:{}};
   const pool = [...AWARDS]; st.awards = []; while (st.awards.length < 3) st.awards.push(pool.splice(rint(pool.length), 1)[0]);
@@ -51,6 +52,9 @@ function newState(seed, turns, region = 'kanto'){
   if (QS.get('n')) QS.get('n').split(',').map(Number).forEach((v, i) => { if (st.players[i]) st.players[i].node = v; });
   if (QS.get('snor')) st.snorlax = QS.get('snor');
   if (QS.get('night')) st.night = true;
+  if (QS.get('ev')) st.evTest = QS.get('ev');
+  if (QS.get('evnode')) st.evNode = QS.get('evnode');
+  if (QS.get('leg')) st.legendTest = QS.get('leg'); // 시험용: 첫 턴에 전설 등장
   if (QS.get('dex')) st.players.forEach((p, i) => p.dex.push({id:['pidgey','poliwag','geodude','flabebe'][i], r:'common'}));
   return st;
 }
@@ -159,6 +163,7 @@ async function askBranch(pl, opts){
   const info = n => { const e = edgeFrom(pl.node, n) || {}; const dest = BOARD.def.points[e.to] || {}; const gym = GYM[BOARD.jId[e.to]];
     let note = e.note || (dest.town ? `${dest.town}${gym ? ' 체육관' : ''} 쪽` : '');
     if (BOARD.jId[e.to] === st.activeGym) note = '빛기둥 체육관 쪽!';
+    if (st.legend){ const ds = opts.map(m => pathLen(m, st.legend.node)), d = pathLen(n, st.legend.node); if (d <= 15 && d === Math.min(...ds) && ds.some(x => x !== d)) note = `전설 ${legendName(st.legend.id)} 쪽! (${d + 1}칸)`; }
     return {label:e.label || '길', note, blocked:!!blockedBy(pl.node, n)}; };
   const draw = mine => {
     $('ctrl').hidden = true; box.hidden = false;
@@ -168,7 +173,7 @@ async function askBranch(pl, opts){
   const clean = () => { box.hidden = true; $('ctrl').hidden = false; while (arrows.length) scene.remove(arrows.pop()); st.branch = false; st.branchAt = null; };
   const v = await decide(pl.i,
     () => new Promise(res => { draw(true); box.querySelectorAll('button').forEach(b => b.onclick = () => { Sound.play('select'); res(+b.dataset.n); }); }),
-    async () => { await cpuWait(700, 1500); const ok = opts.filter(n => !blockedBy(pl.node, n)); const toward = ok.find(n => pathLen(n, st.activeGym) === Math.min(...ok.map(m => pathLen(m, st.activeGym)))); return Math.random() < .7 ? toward : rpickLocal(ok); },
+    async () => { await cpuWait(700, 1500); const ok = opts.filter(n => !blockedBy(pl.node, n)); const tg = st.legend && Math.min(...ok.map(m => pathLen(m, st.legend.node))) <= 14 ? st.legend.node : st.activeGym; const toward = ok.find(n => pathLen(n, tg) === Math.min(...ok.map(m => pathLen(m, tg)))); return Math.random() < .7 ? toward : rpickLocal(ok); },
     () => { draw(false); return () => Sound.play('select'); });
   clean(); return v;
 }
@@ -417,6 +422,74 @@ async function setupBoardActors(){
 }
 let nightK = 0;
 G.tick.push(dt => { const want = S() && S().night ? 1 : 0; if (Math.abs(want - nightK) > 1e-3){ nightK += Math.sign(want - nightK)*Math.min(Math.abs(want - nightK), dt*.6); setNight(nightK); } });
+/* ---------- 전설 포켓몬 출현 이벤트 ----------
+   판 중간에 낮은 확률로, 마지막 3턴에는 아직 안 나왔으면 반드시 말판 위에 나타난다.
+   3라운드 동안 라운드마다 다른 칸으로 옮겨 다니고(성도의 떠도는 전설처럼), 그 칸에 멈춘 사람이 잡기에 도전한다. */
+let legendA = null, legendFx = null, legendTick = null;
+function legendSpot(n){ return POS[n].clone().setY(TILE_Y); }
+function clearLegendModel(){ if (legendA){ scene.remove(legendA.wrap); legendA = null; } if (legendFx){ scene.remove(legendFx); legendFx = null; } }
+async function drawLegend(){
+  clearLegendModel(); const L = S() && S().legend; if (!L) return;
+  const gl = await fetchMonSafe(L.id); legendA = new Actor(gl, 2.5*(SIZE_FIX_L[L.id] || 1)); legendA.wrap.position.copy(legendSpot(L.node)); scene.add(legendA.wrap); faceCam(legendA);
+  // 칸 위 빛기둥과 고리
+  const g = new THREE.Group(), col = new THREE.Color(TYPE_COLOR[(MON[L.id] || {t:['노말']}).t[0]] || '#ffd34d');
+  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.2, 9, 32, 1, true), new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:.22, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide})); pillar.position.y = 4.5; g.add(pillar);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.05, .08, 10, 48), new THREE.MeshBasicMaterial({color:'#ffe680'})); ring.rotation.x = -Math.PI/2; ring.position.y = .2; g.add(ring);
+  g.position.copy(legendSpot(L.node)); scene.add(g); legendFx = g; g.userData.col = col;
+}
+const SIZE_FIX_L = {mew:.8, celebi:.8};
+G.tick.push((dt, time) => { if (legendA) legendA.update(dt); if (legendFx){ legendFx.rotation.y += dt*.8; legendFx.children[1].scale.setScalar(1 + Math.sin(time*3)*.08);
+  if (Math.random() < .4) bfx.emit({at:legendFx.position.clone().add(new THREE.Vector3((Math.random() - .5)*1.6, .3, (Math.random() - .5)*1.6)), v:new THREE.Vector3(0, 1.4, 0), n:1, life:1.4, c0:'#ffffff', c1:'#' + legendFx.userData.col.getHexString(), s0:.12, s1:.03, glow:true}); } });
+const legendName = id => (MON[id] || {n:id}).n;
+const legendCand = () => { const st = S(); return POS.map((_, i) => i).filter(i => i !== BOARD.start && !GYM[i] && i !== st.activeGym && NEXT(i).length < 2 && !(st.legend && st.legend.node === i)); };
+const focusOn = p => ({at:p.clone().setY(1.2), pos:p.clone().add(new THREE.Vector3(0, 9.5, 6.5))});
+async function legendDescend(n){
+  const L = S().legend; await drawLegend(); const p = legendSpot(n), y0 = p.y;
+  G.camFocus = focusOn(p); legendA.wrap.position.y = y0 + 12; Sound.play('fx_beam');
+  await new Promise(r => { const t0 = performance.now(); const f = now => { const k = Math.min(1, (now - t0)/900); legendA.wrap.position.y = y0 + 12*(1 - k)*(1 - k); if (k < 1) requestAnimationFrame(f); else r(); }; requestAnimationFrame(f); });
+  bfx.shakeIt(.3, .5); bfx.ring(p.clone().setY(.2), '#ffe680', {face:'up', r0:.5, r1:5, dur:.6}); bfx.flash(p.clone().setY(1.5), '#ffffff', 12, .35); Sound.play('fx_boom');
+  const d = legendA.play(legendA.has('roar') ? 'roar' : 'glad', true); await wait(Math.min(1800, d*1000));
+}
+async function legendRound(){
+  const st = S(); if (!LEGENDS.length) return;
+  if (st.legend){
+    st.legend.left--;
+    if (st.legend.left <= 0){ const p = legendSpot(st.legend.node); G.camFocus = focusOn(p); await wait(900); say(`${legendName(st.legend.id)}은(는) 바람처럼 사라졌다…`); Sound.play('fx_wind');
+      if (legendA) await new Promise(r => { const t0 = performance.now(), y0 = legendA.wrap.position.y; const f = now => { const k = Math.min(1, (now - t0)/800); if (legendA){ legendA.wrap.position.y = y0 + k*k*10; legendA.wrap.scale.setScalar(1 - k*.6); } if (k < 1) requestAnimationFrame(f); else r(); }; requestAnimationFrame(f); });
+      st.legend = null; clearLegendModel(); await wait(800); G.camFocus = null; return; }
+    await legendMove(`${legendName(st.legend.id)}이(가) 다른 곳으로 옮겨 갔다! (${st.legend.left}라운드 남음)`); return;
+  }
+  const late = st.turn >= MAXT - 2, test = st.legendTest && st.turn >= 1;
+  if (!(test || (late && !st.legendSeen))) return;
+  await Ev.legendCut(); await spawnLegend();
+}
+async function spawnLegend(){
+  const st = S();
+  const id = st.nextLegend || rpick(EVENT_MONS.top.length ? EVENT_MONS.top : LEGENDS); st.nextLegend = null; const node = (st.legendTest && /^\d+$/.test(st.legendTest)) ? +st.legendTest : rpick(legendCand()); st.legendTest = null; st.legend = {id, node, left:3}; st.legendSeen = true;
+  
+  await legendDescend(node);
+  await banner(`전설의 포켓몬 ${legendName(id)} 등장!`, TYPE_COLOR[(MON[id] || {t:['노말']}).t[0]] || '#d4380d', 1700);
+  say(`${legendName(id)}이(가) 나타났어요! 그 칸에 딱 멈추면 잡기에 도전할 수 있어요. 3라운드 뒤에 사라지고, 라운드마다 자리를 옮겨요.`);
+  await wait(2200); G.camFocus = null; await wait(500);
+}
+async function legendMove(msg){
+  const st = S(), from = legendSpot(st.legend.node); G.camFocus = focusOn(from); await wait(900);
+  if (legendA) await new Promise(r => { const t0 = performance.now(), y0 = legendA.wrap.position.y; const f = now => { const k = Math.min(1, (now - t0)/600); if (legendA) legendA.wrap.position.y = y0 + k*k*12; if (k < 1) requestAnimationFrame(f); else r(); }; requestAnimationFrame(f); });
+  Sound.play('fx_wind'); st.legend.node = rpick(legendCand());
+  await legendDescend(st.legend.node); say(msg); await wait(1600); G.camFocus = null; await wait(400);
+}
+async function legendEncounter(pl){
+  const st = S(), L = st.legend, a = G.actors[pl.i];
+  say(`${pl.name}: 전설의 포켓몬 ${legendName(L.id)}에게 도전!`); Sound.play('appear'); await wait(1200);
+  if (legendA) legendA.wrap.visible = false; if (legendFx) legendFx.visible = false;
+  G.forceWild = {id:L.id, r:'legend'};
+  const caught = await runCapture(G, pl);
+  if (caught){ st.legend = null; clearLegendModel(); await banner(`${pl.name}이(가) ${legendName(L.id)}을(를) 잡았다!`, '#d4a000', 1800); }
+  else { if (legendA) legendA.wrap.visible = true; if (legendFx) legendFx.visible = true; await legendMove(`${legendName(L.id)}은(는) 도망쳐서 다른 칸으로 갔다!`); }
+}
+Ev.setupEvents({G, S, MON, POS, BOARD, GYM, NEXT, TILE_Y, ITEMS:ITEMS_ALL, BAG_MAX, EV:EVENT_MONS, scene, cam, renderer, bfx, Sound, wait, say:(...a) => say(...a), banner:(...a) => banner(...a), rnd, rint, rpick,
+  fetchMonSafe, Actor, popText, coinBurst, sparkles, textSprite, toon, faceCam, standPos, settle, drawPlayers:() => drawPlayers(), runCapture, score, spawnLegend:() => spawnLegend(), peekLegend:() => (S().nextLegend = rpick(EVENT_MONS.top.length ? EVENT_MONS.top : LEGENDS)), POOLS, addTurn:() => { MAXT++; drawPlayers(); }});
+G.tick.push((dt, time) => Ev.update(dt, time));
 async function flute(pl){
   const st = S(), keys = Object.keys(BOARD.gates || {}); if (!keys.length || !snorlax){ say('조용한 피리 소리만 울려 퍼졌어요.'); await wait(900); return; }
   const from = st.snorlax, to = keys[(keys.indexOf(from) + 1) % keys.length], A = gateSpot(from), B = gateSpot(to);
@@ -478,7 +551,7 @@ function drawSlime(){
 /* ---------- 체육관 ---------- */
 function weakMatches(pl, node){ const w = GYM[node].weak; return pl.dex.filter(d => MON[d.id].t.some(t => w.includes(t))); }
 async function gymStop(pl){
-  const node = pl.node, gym = GYM[node], match = weakMatches(pl, node), fee = BATTLE.fee;
+  const node = pl.node, gym = GYM[node], match = weakMatches(pl, node), fee = Ev.feeFree() ? 0 : BATTLE.fee;
   const a = G.actors[pl.i]; a.play('idle'); faceCam(a);
   const body = `관장과 배틀해서 이기면 배지! 도전비 <b>코인 ${fee}</b><br>지금 코인 ${pl.coins}<br><small>${match.length ? `약점을 찌를 수 있는 <b>${match.slice(0, 3).map(d => MON[d.id].n).join(', ')}</b>이(가) 있어요!` : `약점 타입: ${gym.weak.join(', ')}. 이 타입 포켓몬을 잡아 두면 유리해요.`}</small>`;
   const k = await G.askSeat(pl.i, gym.leader ? `<span style="color:${gym.c}">${gym.town} 체육관</span><br><small>관장 ${gym.leader} · ${gym.type} 타입</small>` : `<span style="color:${gym.c}">${gym.type}</span> 체육관 도전`, body, [{label:'도전하기', main:true, disabled:pl.coins < fee, note:pl.coins < fee ? '코인이 모자라요' : ''}, {label:'그냥 지나가기'}],
@@ -524,6 +597,7 @@ async function move(pl, steps){
     if (left.length){ settle(prev); left.length = 0; }
     if (pl.i === 0 && pl.stage > 0){ const amt = pl.stage === 1 ? 2 : 4; for (const q of st.players) if (q !== pl && q.node === nx && q.coins > 0){ const t = Math.min(amt, q.coins); q.coins -= t; pl.coins += t; drawPlayers(); popText(`${q.name} -${t}`, '#ffb36b', a.wrap.position.clone().setY(2.3), '#7a2a00', .7); Sound.play('coin'); } }
     tiles[nx].bounce = 0;
+    if (steps > 0){ st.moving = false; setCounter(null, 0); const hit = await Ev.onStep(pl, nx); setCounter(a, steps); if (hit){ a.play('walk'); } st.moving = true; } else await Ev.onStep(pl, nx);
     if (nx === st.activeGym && steps > 0){ st.moving = false; setCounter(null, 0); await gymStop(pl); setCounter(a, steps); a.play('walk'); st.moving = true; }
   }
   st.moving = false;
@@ -557,13 +631,15 @@ async function land(pl){
   if (sl && pl.i !== 3){ const owner4 = st.players[3], t = Math.min(sl, pl.coins); pl.coins -= t; owner4.coins += t; delete st.slime[pl.node]; drawSlime();
     a.play('damage', true); popText(`점액! -${t}`, '#d7b8ff', head, '#3b1a6b', .8); Sound.play('lose'); say(`${pl.name}: 미끄러운 점액에 걸려 코인 ${t}개가 ${owner4.name}에게 갔어요!`); drawPlayers(); await wait(1400); }
   if (pl.i === 3 && pl.stage > 0 && pl.node !== 0){ st.slime[pl.node] = pl.stage === 1 ? 3 : 5; drawSlime(); }
+  if (await Ev.onLand(pl)){ drawPlayers(); return; }
+  if (st.legend && pl.node === st.legend.node){ await legendEncounter(pl); drawPlayers(); return; }
   if (pl.node === st.activeGym){ await gymStop(pl); return; }
   { const kc = GYM[pl.node] ? GYM[pl.node].c : (KIND[k].c.startsWith('#') ? KIND[k].c : '#ffffff'), tp = POS[pl.node].clone().setY(TILE_Y + .05);
     bfx.ring(tp, kc, {face:'up', r0:.4, r1:1.9, dur:.45}); tiles[pl.node].bounce = 0;
     if (k === 'blue') bfx.emit({at:tp.clone().setY(.6), v:new THREE.Vector3(0, 2.2, 0), n:24, spread:1.4, life:.9, grav:3, c0:'#bfe3ff', c1:'#2f7ff0', s0:.22, s1:.05});
     if (k === 'red'){ bfx.emit({at:tp.clone().setY(.4), n:18, spread:1.2, life:1, smoke:true, c0:'#5a2a33', c1:'#1a0a10', s0:.4, s1:1, a:.55}); bfx.shakeIt(.12, .3); }
     if (k === 'luck') bfx.spiral(tp, '#ff8ad8', {r:.7, h:1.6, n:30}); }
-  if (k === 'blue'){ pl.coins += 3; dur = a.play('glad', true); coinBurst(a.wrap.position.clone().setY(1.2), 3); popText('+3', '#ffd21c', head, '#7a5200'); Sound.play('coin'); Sound.play('coins', {delay:.15, vol:.6}); say(`${pl.name} ${pl.mon}: 파랑 칸! 코인 3개를 받았어요.`); }
+  if (k === 'blue'){ const amt = 3*Ev.blueMul(); pl.coins += amt; dur = a.play('glad', true); coinBurst(a.wrap.position.clone().setY(1.2), amt); popText('+' + amt, '#ffd21c', head, '#7a5200'); Sound.play('coin'); Sound.play('coins', {delay:.15, vol:.6}); say(`${pl.name} ${pl.mon}: 파랑 칸! 코인 ${amt}개를 받았어요.${amt > 3 ? ' (소나기 2배!)' : ''}`); }
   else if (k === 'red'){ pl.stats.red++; const lost = Math.min(3, pl.coins); pl.coins -= lost; dur = a.play('damage', true); popText('-' + lost, '#ff6b7a', head, '#5a0010'); Sound.play('lose'); say(`${pl.name} ${pl.mon}: 빨강 칸… 코인 ${lost}개를 잃었어요.`); }
   else if (k === 'grass'){ drawPlayers(); await runCapture(G, pl); drawPlayers(); return; }
   else if (k === 'shop'){ a.play('glad', true); await shop(pl); drawPlayers(); return; }
@@ -642,6 +718,7 @@ async function playerTurn(token){
     if (BOARD.def.nightCycle && (st.turn - 1) % 3 === 0){ st.night = !st.night; G.overview = true; await wait(1400);
       await banner(st.night ? '밤이 되었어요' : '아침이 밝았어요', st.night ? '#3b4a9a' : '#f2a400', 1500);
       say(st.night ? '밤에는 풀숲에서 다른 포켓몬이 나와요!' : '낮이 되어 낮에 사는 포켓몬이 돌아왔어요.'); await wait(1600); G.overview = false; }
+    await legendRound(); await Ev.roundTick(); await Ev.roundEvents();
     if (st.turn === MAXT - 2) await banner('결승 축제! 전설 확률 UP', '#d4380d', 1400);
   }
   return 'next';
@@ -751,7 +828,8 @@ G.begin = async snap => {
   { const g = camGoal(); look.copy(g.at); cam.position.copy(g.pos); }
   $('title').classList.add('off'); setTimeout(() => $('title').style.display = 'none', 600);
   Sound.music('bgm_board');
-  if (snap.n === 0 && S().turn === 1 && S().cur === 0) await revealRegion();
+  if (snap.n === 0 && S().turn === 1 && S().cur === 0){ await revealRegion(); if (S().legendTest) await legendRound(); if (S().evTest) await Ev.roundEvents(); }
+  else { await drawLegend(); await Ev.redraw(); }
   if (QS.get('mgnow')){ if (QS.get('mgnow') === 'tug') S().bossNext = 1; await runMinigame(G); } // 시험용
   for (;;){
     if (token !== loopToken) return;
@@ -761,8 +839,8 @@ G.begin = async snap => {
     if (r === 'end'){
       const seed = await finish();
       if (token !== loopToken) return;
-      { const pool = Object.keys(REGIONS); RNG.seed(seed); const rg = rpick(pool); applyRegion(rg); G.state = newState(seed, MAXT, rg); }
-      if (builtBoard() !== currentRegion()){ buildWorld(); G.calcZC(); } await setupSnorlax(); await setupBoardActors(); drawSlime(); await syncActors(); placeAll(); setActiveGym(S().activeGym); drawPlayers();
+      { MAXT = S().turnsBase || MAXT; const pool = Object.keys(REGIONS); RNG.seed(seed); const rg = rpick(pool); applyRegion(rg); G.state = newState(seed, MAXT, rg); }
+      if (builtBoard() !== currentRegion()){ buildWorld(); G.calcZC(); } Ev.clearAll(); await setupSnorlax(); await setupBoardActors(); await drawLegend(); drawSlime(); await syncActors(); placeAll(); setActiveGym(S().activeGym); drawPlayers();
       Sound.music('bgm_board'); say('새 판 시작!'); await revealRegion();
     }
   }
@@ -785,6 +863,7 @@ function ambience(dt){
 const clock = new THREE.Clock(); let time = 0;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), .05); time += dt;
+  if (G.cutinRender){ G.cutinRender(dt, time); return; }
   if (G.inMini && G.miniRender){ G.miniRender(dt, time); return; }
   for (const a of G.actors) a && a.update(dt);
   for (const f of G.tick) f(dt, time);
