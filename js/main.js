@@ -2,7 +2,7 @@
 // 온라인: 모든 기기가 같은 시드로 같은 계산을 하고, 고르는 순간(decide)만 그 자리 주인이 정해 모두에게 전한다.
 import * as THREE from 'three';
 import {KIND, GYM, GYM_NODES, BATTLE, KINDS, NEXT, POS, TILE_Y, PLAYERS, MON, RARITY, MAXTURN, TYPE_COLOR, zoneOf, LINES, EXP_NEED, EVO_PTS, STAGE_H, ITEMS, BAG_MAX, AWARDS, BONUS_PTS} from './data.js';
-import {renderer, scene, cam, tiles, outward, setActiveGym, loadEnvironment, updateWorld, gyms, beam, toon} from './world.js';
+import {renderer, scene, cam, tiles, outward, setActiveGym, loadEnvironment, updateWorld, gyms, beam, toon, refreshGyms} from './world.js';
 import {Actor, fetchMon, fetchMonSafe} from './pieces.js';
 import {popText, coinBurst, shards, sparkles, updateFx, textSprite} from './fx.js';
 import {Sound} from './audio.js';
@@ -14,6 +14,7 @@ import {setupLobby} from './lobby.js';
 import {VFX} from './vfx.js';
 import {makeIcons, ICON} from './icons.js';
 import {getVenue} from './venues.js';
+import {applyRegion, REGIONS} from './regions.js';
 import {ZONES} from './data.js';
 
 const $ = id => document.getElementById(id);
@@ -38,9 +39,9 @@ G.who = seat => seat === 'host' ? '방장' : S().players[seat].name;
 G.mine = seat => seat === 'host' ? Net.isHostSide() : Net.isLocal(seat);
 
 // 같은 시드와 자리 정보로 모든 기기가 똑같은 새 판을 만든다
-function newState(seed, turns){
+function newState(seed, turns, region = 'rainbow'){
   RNG.seed(seed);
-  const st = {turn:1, cur:0, turns, busy:false, moving:false, branch:false, branchAt:null, activeGym:null, lastGame:null, dice2:false, bossNext:null,
+  const st = {turn:1, cur:0, turns, region, busy:false, moving:false, branch:false, branchAt:null, activeGym:null, lastGame:null, dice2:false, bossNext:null,
     players:PLAYERS.map((p, i) => ({...p, i, name:seatName(i), node:0, coins:10, badges:0, dex:[], stage:0, exp:START_XP, items:[], bonus:0, stats:{mini:0, catch:0, red:0, spent:0, steps:0, super:0, join:0}})),
     slime:{}};
   const pool = [...AWARDS]; st.awards = []; while (st.awards.length < 3) st.awards.push(pool.splice(rint(pool.length), 1)[0]);
@@ -406,7 +407,7 @@ async function gymStop(pl){
   const node = pl.node, gym = GYM[node], match = weakMatches(pl, node), fee = BATTLE.fee;
   const a = G.actors[pl.i]; a.play('idle'); faceCam(a);
   const body = `관장과 배틀해서 이기면 배지! 도전비 <b>코인 ${fee}</b><br>지금 코인 ${pl.coins}<br><small>${match.length ? `약점을 찌를 수 있는 <b>${match.slice(0, 3).map(d => MON[d.id].n).join(', ')}</b>이(가) 있어요!` : `약점 타입: ${gym.weak.join(', ')}. 이 타입 포켓몬을 잡아 두면 유리해요.`}</small>`;
-  const k = await G.askSeat(pl.i, `<span style="color:${gym.c}">${gym.type}</span> 체육관 도전`, body, [{label:'도전하기', main:true, disabled:pl.coins < fee, note:pl.coins < fee ? '코인이 모자라요' : ''}, {label:'그냥 지나가기'}],
+  const k = await G.askSeat(pl.i, gym.leader ? `<span style="color:${gym.c}">${gym.town} 체육관</span><br><small>관장 ${gym.leader} · ${gym.type} 타입</small>` : `<span style="color:${gym.c}">${gym.type}</span> 체육관 도전`, body, [{label:'도전하기', main:true, disabled:pl.coins < fee, note:pl.coins < fee ? '코인이 모자라요' : ''}, {label:'그냥 지나가기'}],
     () => pl.coins >= fee ? 0 : 1);
   if (k !== 0 || pl.coins < fee) return;
   G.spend(pl, fee); drawPlayers();
@@ -421,7 +422,7 @@ async function gymStop(pl){
   Sound.play('badge'); Sound.duck(true); setTimeout(() => Sound.duck(false), 1600);
   const head = a.wrap.position.clone().setY(TILE_Y + 2.1);
   sparkles(head, '#ffe45c', 22); popText('배지 획득!', '#ffe45c', head, '#7a5200', 1); a.play('glad', true);
-  say(`${pl.name} ${pl.mon}: 관장을 이기고 ${gym.type} 배지를 얻었어요! (배지 ${pl.badges}개)`);
+  say(`${pl.name} ${pl.mon}: 관장${gym.leader ? ' ' + gym.leader : ''}을(를) 이기고 ${gym.badge || gym.type + ' 배지'}를 얻었어요! (배지 ${pl.badges}개)`);
   G.gainExp(pl, 3, '배지');
   await wait(1800);
   await moveGym(node);
@@ -432,7 +433,7 @@ async function moveGym(except){
   const next = rpick(opts);
   G.overview = true; await wait(900); setActiveGym(null); await wait(250);
   st.activeGym = next; setActiveGym(next); Sound.play('sparkle');
-  await banner(`${GYM[next].type} 체육관으로 이동!`, GYM[next].c, 1300);
+  await banner(GYM[next].town ? `${GYM[next].town} 체육관으로 이동!` : `${GYM[next].type} 체육관으로 이동!`, GYM[next].c, 1300);
   G.overview = false; await wait(500);
 }
 
@@ -653,11 +654,12 @@ async function syncActors(){
 G.begin = async snap => {
   const token = ++loopToken;
   G.state = JSON.parse(JSON.stringify(snap.state)); RNG.s = snap.rng; MAXT = snap.turns || MAXTURN; D.reset(snap.n);
+  applyRegion(G.state.region || 'rainbow');
   for (const [k, v] of snap.got || []) D.got.set(k, v);
   G.evoQueue = []; G.overview = false; G.camFocus = null;
   await ready;
   for (const pl of S().players) pl.name = pl.name || seatName(pl.i);
-  await syncActors(); drawSlime();
+  await syncActors(); drawSlime(); refreshGyms(); $('regionTitle').textContent = `몬스터 파티 · ${REGIONS[S().region || 'rainbow'].name}`;
   placeAll(); setActiveGym(S().activeGym); drawPlayers();
   { const g = camGoal(); look.copy(g.at); cam.position.copy(g.pos); }
   $('title').classList.add('off'); setTimeout(() => $('title').style.display = 'none', 600);
@@ -671,12 +673,12 @@ G.begin = async snap => {
     if (r === 'end'){
       const seed = await finish();
       if (token !== loopToken) return;
-      G.state = newState(seed, MAXT); drawSlime(); await syncActors(); placeAll(); setActiveGym(S().activeGym); drawPlayers();
+      G.state = newState(seed, MAXT, S().region); drawSlime(); await syncActors(); placeAll(); setActiveGym(S().activeGym); drawPlayers();
       Sound.music('bgm_board'); say('새 판 시작!');
     }
   }
 };
-G.newSnap = (seed, turns) => { const st = newState(seed, turns); return {state:st, n:0, rng:RNG.s, turns}; };
+G.newSnap = (seed, turns, region) => { applyRegion(region || 'rainbow'); const st = newState(seed, turns, region); return {state:st, n:0, rng:RNG.s, turns}; };
 G.seatsChanged = () => { if (S()) for (const pl of S().players){ const s = Net.seats[pl.i]; if (s && s.kind === 'human' && s.name) pl.name = s.name; } drawPlayers(); };
 
 /* ---------- 구역 분위기 입자 ---------- */

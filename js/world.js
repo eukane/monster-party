@@ -193,9 +193,29 @@ function buildGym(i){
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(.42, .26), new THREE.MeshLambertMaterial({color:gym.c, side:THREE.DoubleSide})); flag.position.set(x + (x > 0 ? .21 : -.21), 1.55, .75); root.add(flag); flags.push(flag); }
   claim(p.x, p.z, 1.9);
   const roof = dome;
-  gyms[i] = {root, roof, cap, sign};
+  gyms[i] = {root, roof, cap, sign, col, flags:flags.slice(-2)};
 }
 const flags = [];
+// 지방이 바뀌면 체육관 색·상징판·칸 그림·마을 이름 간판을 다시 칠한다
+function townTex(text, color){
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = '#8a5a2b'; g.beginPath(); g.roundRect(4, 4, 504, 120, 22); g.fill(); g.fillStyle = '#fff7e6'; g.beginPath(); g.roundRect(14, 14, 484, 100, 16); g.fill();
+  g.fillStyle = color; g.fillRect(14, 96, 484, 18); g.fillStyle = '#2a1d10'; g.font = '62px Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 58);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+export function refreshGyms(){
+  for (const i of GYM_NODES){
+    const g = gyms[i], gym = GYM[i]; if (!g) continue;
+    g.col.color.set(gym.c); g.cap.material.emissive.set(gym.c);
+    g.sign.material.map && g.sign.material.map.dispose(); g.sign.material.map = iconTex(gym.type, gym.c); g.sign.material.needsUpdate = true;
+    g.flags.forEach(f => f.material.color.set(gym.c));
+    const t = tiles[i]; t.top.material.map && t.top.material.map.dispose(); t.top.material.map = iconTex(gym.type, gym.c); t.top.material.needsUpdate = true;
+    if (g.town){ g.root.remove(g.town); g.town.material.map.dispose(); g.town = null; }
+    if (gym.town){ const m = new THREE.Mesh(new THREE.PlaneGeometry(1.7, .43), new THREE.MeshLambertMaterial({map:townTex(gym.town, gym.c), side:THREE.DoubleSide, transparent:true}));
+      m.position.set(0, 2.55, .2); g.root.add(m); g.town = m; }
+  }
+}
+
 /* 활성 체육관 빛기둥 */
 const beamMat = new THREE.ShaderMaterial({transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide,
   uniforms:{c:{value:new THREE.Color('#fff2a0')}, t:{value:0}},

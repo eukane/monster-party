@@ -2,7 +2,7 @@
 // 풀숲 흔들림 → 야생 등장 → 배틀(최대 3번) → 끼어들기 → 타이밍 원 → 몬스터볼(연타로 버티기)
 // 고르는 값만 decide()로 주고받고, 나머지는 공용 시드라 모든 기기가 같은 결과를 본다.
 import * as THREE from 'three';
-import {MON, RARITY, POOLS, LEGENDS, MAXTURN, TYPE_COLOR, zoneOf, LINES, MOVE_POWER, WILD_HP, effectiveness, ITEMS, TYPE_MOVES, STAGE_H, SIZE_FIX} from './data.js';
+import {ZONES, MON, RARITY, POOLS, LEGENDS, MAXTURN, TYPE_COLOR, zoneOf, LINES, MOVE_POWER, WILD_HP, effectiveness, ITEMS, TYPE_MOVES, STAGE_H, SIZE_FIX} from './data.js';
 import {Actor, fetchMonSafe} from './pieces.js';
 import {makeBall} from './fx.js';
 import {Sound} from './audio.js';
@@ -51,7 +51,7 @@ export async function runCapture(G, pl){
   const resize = () => acam.resize(); resize(); addEventListener('resize', resize);
   G.inMini = true; G.miniRender = (dt, time) => { for (const a of live) a.update(dt); acam.update(dt); arenaRender(A, dt, time); };
   document.body.classList.add('inBattle'); $('battle').classList.add('on'); hideCmd(); $('btFoeBalls').innerHTML = '';
-  $('btTitle').textContent = `${A.theme.name}의 풀숲`; $('btTitle').style.color = '#2b7a2b';
+  $('btTitle').textContent = `${ZONES[zoneOf(node)].name}의 풀숲`; $('btTitle').style.color = '#2b7a2b';
   $('btFoeName').textContent = '???'; $('btFoeTypes').innerHTML = ''; $('btFoeFill').style.width = '100%'; $('btFoeHp').textContent = '';
   $('btMeName').textContent = `${pl.name}의 ${line.stages[pl.stage].n}`; $('btMeTypes').innerHTML = `<em style="background:${TYPE_COLOR[line.moves[pl.stage].t]}">${line.moves[pl.stage].t}</em>`; $('btParty').innerHTML = '';
   document.querySelector('.btPlate.me').classList.add('noHp');

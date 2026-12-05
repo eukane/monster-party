@@ -9,6 +9,7 @@ import {Sound} from './audio.js';
 import {Net, decide, rnd, rint} from './net.js';
 import {getArena, getWild, ArenaCam, arenaRender, ME, FOE} from './arena.js';
 import {moveFx, CONTACT} from './movefx.js';
+import {makeTrainer} from './mcskin.js';
 
 const $ = id => document.getElementById(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -34,6 +35,11 @@ function leaderTeam(node, badges){
   const mk = (id, r) => { const m = MON[id], hp = (r === 'legend' ? 140 : r === 'rare' ? 100 : 72) + badges*8;
     const mv = monMoves(m.t, r); if (!mv.some(x => x.t === gt)) mv.unshift({n:TYPE_MOVES[gt][r === 'common' ? 0 : 1], t:gt, p:r === 'common' ? BATTLE.weak : BATTLE.strong});
     return {n:m.n, f:id, t:m.t, moves:mv, hp, max:hp, r, h:MON_H[r]*(SIZE_FIX[id] || 1)}; };
+  if (team.sig){ // 지방 관장: 대표 포켓몬은 늘 나오고, 배지가 많을수록 선봉이 붙고 강해진다
+    if (badges >= 2) out.push(mk(team.lead[rint(team.lead.length)], 'rare'));
+    const ace = mk(team.ace, badges >= 4 ? 'legend' : badges >= 1 ? 'rare' : 'common'); ace.h = Math.max(ace.h, 1.6)*(SIZE_FIX[team.ace] || 1); out.push(ace);
+    return out;
+  }
   out.push(mk(team.lead[rint(team.lead.length)], badges >= 2 ? 'rare' : 'common'));
   if (badges >= 2) out.push(mk(team.ace, badges >= 4 && LEG.includes(team.ace) ? 'legend' : 'rare'));
   return out;
@@ -57,9 +63,10 @@ export function hideCmd(){ for (const id of ['btActs','btPick','btGauge','btJoin
 export function runGymBattle(G, pl, node){
   const gym = GYM[node];
   return runBattle(G, {
-    place:{arena:gym.type}, title:`${gym.type} 체육관 관장 배틀!`, color:gym.c,
+    place:{arena:gym.type}, title:gym.leader ? `관장 ${gym.leader}${particle(gym.leader)} 승부를 걸어왔다!` : `${gym.type} 체육관 관장 배틀!`, color:gym.c,
+    trainer:gym.skin ? `skins/${gym.skin}.png` : null,
     sides:[{seat:pl.i, pl, name:pl.name, party:playerParty(pl), ring:'#ffcb05'},
-           {seat:null, name:`${gym.type} 체육관 관장`, party:leaderTeam(node, pl.badges), ring:gym.c, leader:true}]
+           {seat:null, name:gym.leader ? `관장 ${gym.leader}` : `${gym.type} 체육관 관장`, party:leaderTeam(node, pl.badges), ring:gym.c, leader:true}]
   }).then(w => w === 0);
 }
 export function runPvp(G, a, b){
@@ -100,16 +107,21 @@ async function runBattle(G, opt){
   G.inMini = true; G.miniRender = (dt, time) => { for (const a of live) a.update(dt); acam.update(dt); arenaRender(A, dt, time); };
   document.body.classList.add('inBattle'); $('battle').classList.add('on'); hideCmd(); document.querySelector('.btPlate.me').classList.remove('noHp');
   drawPlates(); $('btFoeName').textContent = '???'; $('btMeName').textContent = '???';
+  // 관장(마크 스킨 인형): 상대 진영 뒤에 서서 몬스터볼을 던진다
+  let doll = null, dollTick = null;
+  if (opt.trainer){ try { doll = await makeTrainer(opt.trainer, 1.8); const dz = posOf(1).z + Math.sign(posOf(1).z)*2.7; doll.root.position.set(0, .16, dz); doll.root.rotation.y = dz < 0 ? 0 : Math.PI; sc.add(doll.root); dollTick = dt => doll.update(dt); A.upd.push(dollTick); doll.play('wave', 2.2); } catch (e) { doll = null; } }
   acam.spin(); acam.update(1/60); acam.pos.copy(acam.goalP);
   await wait(250); $('wipe').classList.remove('on');
   G.say(opt.title); await G.banner(opt.title, opt.color, 1500);
 
   async function sendOut(k){
     const f = fighter(k), at = posOf(k), face = otherPos(k), front = view(k) === 'me';
-    acam.frame(at.clone().setY(.16 + f.h*.5), f.h*2.2 + 1.4, front ? new THREE.Vector3(.6, .35, 1) : new THREE.Vector3(-.55, .35, 1), 3.5, true);
+    const byDoll = doll && S[k].leader;
+    if (byDoll){ acam.frame(new THREE.Vector3(0, 1.2, (at.z + doll.root.position.z)/2), 4.8, new THREE.Vector3(.5, .32, at.z < 0 ? 1 : -1), 3.5, true); doll.play('throw'); await wait(330); }
+    else acam.frame(at.clone().setY(.16 + f.h*.5), f.h*2.2 + 1.4, front ? new THREE.Vector3(.6, .35, 1) : new THREE.Vector3(-.55, .35, 1), 3.5, true);
     const a = new Actor(await fetchMonSafe(f.f), f.h); a.wrap.position.copy(at); a.wrap.position.y = .16; a.faceTo(face); a.wrap.scale.setScalar(.01); a.play(idleOf(a)); sc.add(a.wrap); live.add(a); actor[k] = a;
     const ball = makeBall('poke'); ball.scale.setScalar(1.3); sc.add(ball);
-    const from = at.clone().add(new THREE.Vector3(front ? 1.4 : -1.2, 2.2, front ? 3.8 : -3.5)), to = at.clone().setY(.9);
+    const from = byDoll ? doll.root.position.clone().add(new THREE.Vector3(-.35, 2.0, Math.sign(at.z)*.3)) : at.clone().add(new THREE.Vector3(front ? 1.4 : -1.2, 2.2, front ? 3.8 : -3.5)), to = at.clone().setY(.9);
     Sound.play('throw');
     await anim(520, u => { ball.position.lerpVectors(from, to, u); ball.position.y += Math.sin(u*Math.PI)*1.4; ball.rotation.x -= .4; });
     Sound.play('fx_ballopen', {vol:.9}); sc.remove(ball);
@@ -247,11 +259,13 @@ async function runBattle(G, opt){
     Sound.play('win');
     for (let k = 0; k < 8; k++){ fx.emit({at:posOf(w).clone().setY(4.5).add(new THREE.Vector3((Math.random() - .5)*4, 0, 0)), v:new THREE.Vector3(0, -1, 0), n:26, spread:2.5, life:1.8, grav:2, c0:['#ffcb05','#ff6a3d','#2f8cff','#22a85a'][k % 4], c1:'#ffffff', s0:.22, s1:.12}); await wait(110); }
   } else Sound.play('fail');
+  if (doll){ doll.play(S[w].leader ? 'cheer' : 'sad', 3); if (!S[w].leader){ acam.frame(doll.root.position.clone().setY(1.2), 3.4, new THREE.Vector3(.3, .25, Math.sign(-doll.root.position.z)), 3); } }
   G.say(S[w].leader ? '눈앞이 캄캄해졌다…' : `${S[w].name} 승리!`);
   await G.banner(mineLost ? '패배…' : S[w].leader ? '패배…' : `${S[w].name} 승리!`, mineLost || S[w].leader ? '#3b4157' : S[w].ring, 1600);
   // 말판으로 복귀
   $('wipe').classList.add('on'); await wait(450);
   for (const a of live) sc.remove(a.wrap); live.clear();
+  if (doll){ sc.remove(doll.root); A.upd.splice(A.upd.indexOf(dollTick), 1); }
   if (A.bush) A.bush.visible = true;
   removeEventListener('resize', resize);
   document.body.classList.remove('inBattle'); $('battle').classList.remove('on');

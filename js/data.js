@@ -65,7 +65,7 @@ export const MON = {
   bellsprout:{n:'모다피',t:['풀','독']}, skiddo:{n:'메이클',t:['풀']}, poliwag:{n:'발챙이',t:['물']},
   flabebe:{n:'플라베베',t:['페어리']}, magnemite:{n:'코일',t:['전기','강철']}, machop:{n:'알통몬',t:['격투']},
   diglett:{n:'디그다',t:['땅']}, geodude:{n:'꼬마돌',t:['바위','땅']},
-  litleo:{n:'레오꼬',t:['불꽃','노말']}, lapras:{n:'라프라스',t:['물','얼음']}, clefairy:{n:'피피',t:['페어리']},
+  litleo:{n:'레오꼬',t:['불꽃','노말']}, lapras:{n:'라프라스',t:['물','얼음']}, clefairy:{n:'삐삐',t:['페어리']},
   bergmite:{n:'꽁어름',t:['얼음']}, haunter:{n:'고우스트',t:['고스트','독']}, honedge:{n:'단칼빙',t:['강철','고스트']},
   inkay:{n:'오케이징',t:['악','에스퍼']}, dedenne:{n:'데덴네',t:['전기','페어리']}, jynx:{n:'루주라',t:['얼음','에스퍼']},
   dratini:{n:'미뇽',t:['드래곤']},

@@ -242,7 +242,7 @@ body.inBattle #hudTop,body.inBattle .legend,body.inBattle #ctrl{display:none!imp
 <div id="stage"></div>
 
 <div class="hud top" id="hudTop">
-  <div class="bar"><div class="title">몬스터 파티 · 무지개 지방</div>
+  <div class="bar"><div class="title" id="regionTitle">몬스터 파티 · 무지개 지방</div>
     <div class="right"><button class="pill" id="mute" aria-pressed="false">소리 켜짐</button><div class="pill" id="turn">1 / 15턴</div></div></div>
   <div class="players" id="players"></div>
 </div>
@@ -315,12 +315,14 @@ body.inBattle #hudTop,body.inBattle .legend,body.inBattle #ctrl{display:none!imp
       <button class="btn main" id="lbCreate">방 만들기</button>
       <div class="lbJoin" id="lbJoinBox"><input id="lbCode" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="방 코드 4글자" aria-label="방 코드"><button class="btn" id="lbJoinBtn">참가</button></div>
       <button class="btn" id="lbResume" hidden>이어하기</button>
+      <div class="lbTurns" id="lbRegion2"><span>지방</span><button class="btn sm" data-r="rainbow">무지개</button><button class="btn sm" data-r="kanto">관동</button></div>
       <details class="lbLocal"><summary>한 기기로 하기</summary><div class="row" id="lbLocal"><button class="btn sm" data-n="1">나 + CPU 3</button><button class="btn sm" data-n="2">2명</button><button class="btn sm" data-n="3">3명</button><button class="btn sm" data-n="4">4명</button></div></details>
     </div>
     <div id="lbRoom" hidden>
       <div class="lbCode">방 코드 <b id="lbCodeTxt"></b></div>
       <button class="btn sm" id="lbShare">초대 링크 보내기</button>
       <ul id="lbSeats"></ul>
+      <div class="lbTurns" id="lbRegion"><span>지방</span><button class="btn sm" data-r="rainbow">무지개</button><button class="btn sm" data-r="kanto">관동</button></div>
       <div class="lbTurns" id="lbTurns"><span>판 길이</span><button class="btn sm" data-t="10">10턴</button><button class="btn sm" data-t="15">15턴</button><button class="btn sm" data-t="20">20턴</button></div>
       <button class="btn main" id="lbStart" hidden>게임 시작</button>
       <p id="lbNote"></p>
@@ -328,7 +330,7 @@ body.inBattle #hudTop,body.inBattle .legend,body.inBattle #ctrl{display:none!imp
     <p id="lbErr" role="alert"></p>
   </div>
   <p class="sub2">비밀 보너스 상 3개는 끝날 때까지 비밀!</p>
-  <p class="credit">배경 소품·효과음: Kenney (CC0) · 음악: Zane Little 「Flowerbed Fields」, tinyworlds 「Happy Adventure」 (CC0) · 포켓몬 모델: Generations 리소스팩 (친구끼리 비공개용)</p>
+  <p class="credit">배경 소품·효과음: Kenney (CC0) · 음악: Zane Little 「Flowerbed Fields」, tinyworlds 「Happy Adventure」 (CC0) · 음악: HydroGene 「Battle Theme I」 (CC0) · 포켓몬 모델: Generations 리소스팩 · 관장 스킨: RCT Trainers+ (LGPL-3.0) (친구끼리 비공개용)</p>
 </div></div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","peerjs":"https://cdn.jsdelivr.net/npm/peerjs@1.5.4/+esm"}}</script>

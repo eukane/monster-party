@@ -17,5 +17,11 @@ const clock = new THREE.Clock(); let time = 0;
 renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), .05); time += dt; me.update(dt); foe.update(dt); cam.update(dt); arenaRender(A, dt, time); });
 q.get('cam') === 'idle' ? cam.idle(1.2, 1.25, true) : cam[q.get('cam') || 'wide']();
 window.fire = (n, t) => moveFx(A.fx, {n, t}, ME.clone().add(new THREE.Vector3(0, .95, -.35)), FOE.clone().setY(.8), 1.25);
-window.ready = true;
+import('./js/mcskin.js').then(async ({makeTrainer}) => {
+  const npc = q.get('npc'); if (!npc){ window.ready = true; return; }
+  if (q.get('mode') === 'skin'){ const t = await makeTrainer('skins/' + npc + '.png', 1.75); t.root.position.set(0, .16, FOE.z - 2.6); A.sc.add(t.root); t.play(q.get('pose') || 'wave', 99); A.upd.push(dt => t.update(dt)); }
+  else { const a = new Actor(await fetchMonSafe(q.get('ace')), 2.2); a.wrap.position.set(0, .16, FOE.z - 2.8); a.faceTo(ME); A.sc.add(a.wrap); A.upd.push(dt => a.update(dt)); }
+  cam.frame(new THREE.Vector3(0, 1.1, FOE.z - 1.4), 4.4, new THREE.Vector3(.35, .25, 1), 3, true);
+  window.ready = true;
+});
 </script></body></html>

@@ -10,7 +10,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const store = {get:k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set:(k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }};
 
 export function setupLobby(G){
-  let started = false, turns = +(QS.get('turns') || 0) || MAXTURN, resumeSave = null;
+  let started = false, turns = +(QS.get('turns') || 0) || MAXTURN, resumeSave = null, region = QS.get('region') || 'rainbow';
   const rejoin = new Set();
   const seats = () => Net.seats;
 
@@ -33,11 +33,15 @@ export function setupLobby(G){
     }).join('');
     $('lbSeats').querySelectorAll('button').forEach(b => b.onclick = () => Net.toHost({t:'sit', i:+b.dataset.i}));
     $('lbTurns').querySelectorAll('button').forEach(b => { b.classList.toggle('on', +b.dataset.t === turns); b.disabled = Net.mode !== 'host' || started; });
+    $('lbRegion').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.r === region); b.disabled = Net.mode !== 'host' || started; });
   }
-  const lobbyMsg = () => ({t:'lobby', seats:seats(), turns, code:Net.code});
+  const lobbyMsg = () => ({t:'lobby', seats:seats(), turns, region, code:Net.code});
   const pushLobby = () => { Net.broadcast(lobbyMsg()); renderSeats(); };
   const pushSeats = () => { Net.broadcast({t:'seats', seats:seats()}); G.seatsChanged(); renderSeats(); };
   $('lbTurns').querySelectorAll('button').forEach(b => b.onclick = () => { turns = +b.dataset.t; pushLobby(); });
+  $('lbRegion').querySelectorAll('button').forEach(b => b.onclick = () => { region = b.dataset.r; pushLobby(); });
+  const drawR2 = () => $('lbRegion2').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.r === region));
+  $('lbRegion2').querySelectorAll('button').forEach(b => b.onclick = () => { region = b.dataset.r; drawR2(); }); drawR2();
 
   function showRoom(){
     $('lbHome').hidden = true; $('lbRoom').hidden = false;
@@ -108,7 +112,7 @@ export function setupLobby(G){
     if (resumeSave){ const sv = resumeSave; resumeSave = null; $('lbStart').disabled = true; G.begin(sv.snap); return; }
     started = true; unlock(); $('lbStart').disabled = true;
     for (let i = 0; i < 4; i++) if (!seats()[i]) seats()[i] = {kind:'cpu', name:''};
-    const snap = G.newSnap(Math.floor(Math.random()*2**31), turns);
+    const snap = G.newSnap(Math.floor(Math.random()*2**31), turns, region);
     Net.broadcast({t:'snap', snap:{...snap, got:[]}, seats:seats()});
     G.begin(snap);
   };
@@ -149,7 +153,7 @@ export function setupLobby(G){
   }
   $('lbJoinBtn').onclick = () => doJoin(false);
   $('lbCode').addEventListener('keydown', e => { if (e.key === 'Enter') doJoin(false); });
-  Net.on('lobby', m => { if (Net.mode !== 'guest') return; Net.seats = m.seats; turns = m.turns; renderSeats(); });
+  Net.on('lobby', m => { if (Net.mode !== 'guest') return; Net.seats = m.seats; turns = m.turns; region = m.region || region; renderSeats(); });
   Net.on('seats', m => { if (Net.mode !== 'guest') return; Net.seats = m.seats; G.seatsChanged(); });
   Net.on('snap', m => { if (Net.mode !== 'guest') return; Net.seats = m.seats; started = true; $('lbNote').textContent = '시작해요!'; G.begin(m.snap); });
   Net.on('full', m => { err(m.started ? '이미 시작한 게임이라 들어갈 자리가 없어요.' : '방이 꽉 찼어요 (4명).'); $('lbNote').textContent = ''; });
@@ -175,7 +179,7 @@ export function setupLobby(G){
     unlock(); const n = +b.dataset.n; Net.mode = 'local';
     Net.seats = [0,1,2,3].map(i => i < n ? {kind:'human', cid:Net.me, name:''} : {kind:'cpu', name:''});
     started = true; $('lbHome').hidden = true;
-    G.begin(G.newSnap(Math.floor(Math.random()*2**31), turns));
+    G.begin(G.newSnap(Math.floor(Math.random()*2**31), turns, region));
   });
   // 예전 시험용: ?solo=4 이면 바로 한 기기 4명
   if (QS.get('solo')){ const b = $('lbLocal').querySelector(`[data-n="${QS.get('solo')}"]`); b && b.click(); }
