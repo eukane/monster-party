@@ -64,7 +64,7 @@ export function runGymBattle(G, pl, node){
   const gym = GYM[node];
   return runBattle(G, {
     place:{arena:gym.type}, title:gym.leader ? `관장 ${gym.leader}${particle(gym.leader)} 승부를 걸어왔다!` : `${gym.type} 체육관 관장 배틀!`, color:gym.c,
-    trainer:gym.skin ? `skins/${gym.skin}.png` : null,
+    trainer:gym.skin ? `skins/${gym.skin}.png` : null, trainer2:gym.skin2 ? `skins/${gym.skin2}.png` : null, trainerH:gym.kid ? 1.4 : 1.8,
     sides:[{seat:pl.i, pl, name:pl.name, party:playerParty(pl), ring:'#ffcb05'},
            {seat:null, name:gym.leader ? `관장 ${gym.leader}` : `${gym.type} 체육관 관장`, party:leaderTeam(node, pl.badges), ring:gym.c, leader:true}]
   }).then(w => w === 0);
@@ -109,7 +109,11 @@ async function runBattle(G, opt){
   drawPlates(); $('btFoeName').textContent = '???'; $('btMeName').textContent = '???';
   // 관장(마크 스킨 인형): 상대 진영 뒤에 서서 몬스터볼을 던진다
   let doll = null, dollTick = null;
-  if (opt.trainer){ try { doll = await makeTrainer(opt.trainer, 1.8); const dz = posOf(1).z + Math.sign(posOf(1).z)*2.7; doll.root.position.set(0, .16, dz); doll.root.rotation.y = dz < 0 ? 0 : Math.PI; sc.add(doll.root); dollTick = dt => doll.update(dt); A.upd.push(dollTick); doll.play('wave', 2.2); } catch (e) { doll = null; } }
+  if (opt.trainer){ try { const H = opt.trainerH || 1.8, d1 = await makeTrainer(opt.trainer, H);
+      if (opt.trainer2){ // 두 명(풍&란): 한 그룹에 나란히 세우고 동작은 같이
+        const d2 = await makeTrainer(opt.trainer2, H), g = new THREE.Group(); d1.root.position.x = -.45; d2.root.position.x = .45; g.add(d1.root, d2.root);
+        doll = {root:g, play:(m, t) => { d1.play(m, t); d2.play(m, t); }, update:dt => { d1.update(dt); d2.update(dt); }};
+      } else doll = d1; const dz = posOf(1).z + Math.sign(posOf(1).z)*2.7; doll.root.position.set(0, .16, dz); doll.root.rotation.y = dz < 0 ? 0 : Math.PI; sc.add(doll.root); dollTick = dt => doll.update(dt); A.upd.push(dollTick); doll.play('wave', 2.2); } catch (e) { doll = null; } }
   acam.spin(); acam.update(1/60); acam.pos.copy(acam.goalP);
   await wait(250); $('wipe').classList.remove('on');
   G.say(opt.title); await G.banner(opt.title, opt.color, 1500);

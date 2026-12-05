@@ -118,7 +118,7 @@ export const REGIONS = {
       LAV:{town:'용암마을', leader:'민지', skin:'flannery', type:'불꽃', badge:'히트배지', ace:'torkoal', lead:['slugma','numel']},
       PET:{town:'등화도시', leader:'종길', skin:'norman', type:'노말', badge:'밸런스배지', ace:'slaking', lead:['vigoroth','zigzagoon']},
       FOR:{town:'검방울시티', leader:'은송', skin:'winona', type:'비행', badge:'페더배지', ace:'altaria', lead:['swablu','pelipper']},
-      MOS:{town:'이끼시티', leader:'풍&란', skin:null, type:'에스퍼', badge:'마인드배지', ace:'solrock', lead:['lunatone','spoink']},
+      MOS:{town:'이끼시티', leader:'풍&란', skin:'tate', skin2:'liza', kid:true, type:'에스퍼', badge:'마인드배지', ace:'solrock', lead:['lunatone','spoink']},
       SOO:{town:'루네시티', leader:'윤진', skin:'wallace', type:'물', badge:'레인배지', ace:'milotic', lead:['luvdisc','whiscash','sealeo']}
     },
     pools:[
@@ -145,7 +145,7 @@ export function applyRegion(key){
   for (const k of Object.keys(GYM)) delete GYM[k]; for (const k of Object.keys(GYM_TEAM)) delete GYM_TEAM[k];
   GYM_NODES.length = 0;
   for (const [pk, g] of Object.entries(R.gyms)){ const n = B.jId[pk]; GYM_NODES.push(n);
-    GYM[n] = {type:g.type, c:TYPE_COLOR[g.type], weak:weakOf(g.type), town:g.town, leader:g.leader, skin:g.skin, badge:g.badge, ace:g.ace, key:pk};
+    GYM[n] = {type:g.type, c:TYPE_COLOR[g.type], weak:weakOf(g.type), town:g.town, leader:g.leader, skin:g.skin, skin2:g.skin2, kid:g.kid, badge:g.badge, ace:g.ace, key:pk};
     GYM_TEAM[n] = {lead:g.lead, ace:g.ace, sig:true}; }
   POOLS.splice(0, POOLS.length, ...JSON.parse(JSON.stringify(R.pools))); LEGENDS.splice(0, LEGENDS.length, ...R.legends);
   NIGHT_POOLS.splice(0, NIGHT_POOLS.length, ...JSON.parse(JSON.stringify(R.nightPools || [])));
