@@ -117,7 +117,7 @@ export const REGIONS = {
       MAU:{town:'보라시티', leader:'암페어', skin:'wattson', type:'전기', badge:'다이나모배지', ace:'manectric', lead:['magnemite','electrike']},
       LAV:{town:'용암마을', leader:'민지', skin:'flannery', type:'불꽃', badge:'히트배지', ace:'torkoal', lead:['slugma','numel']},
       PET:{town:'등화도시', leader:'종길', skin:'norman', type:'노말', badge:'밸런스배지', ace:'slaking', lead:['vigoroth','zigzagoon']},
-      FOR:{town:'검방울시티', leader:'은송', skin:null, type:'비행', badge:'페더배지', ace:'altaria', lead:['swablu','pelipper']},
+      FOR:{town:'검방울시티', leader:'은송', skin:'winona', type:'비행', badge:'페더배지', ace:'altaria', lead:['swablu','pelipper']},
       MOS:{town:'이끼시티', leader:'풍&란', skin:null, type:'에스퍼', badge:'마인드배지', ace:'solrock', lead:['lunatone','spoink']},
       SOO:{town:'루네시티', leader:'윤진', skin:'wallace', type:'물', badge:'레인배지', ace:'milotic', lead:['luvdisc','whiscash','sealeo']}
     },
