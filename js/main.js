@@ -830,6 +830,7 @@ G.begin = async snap => {
   Sound.music('bgm_board');
   if (snap.n === 0 && S().turn === 1 && S().cur === 0){ await revealRegion(); if (S().legendTest) await legendRound(); if (S().evTest) await Ev.roundEvents(); }
   else { await drawLegend(); await Ev.redraw(); }
+  if (QS.get('cine')){ const {playCinema} = await import('./cinema.js'); await playCinema(G, Sound, QS.get('cine'), {mon:QS.get('cmon') || 'celebi', monA:'charmander', monB:'froakie', skin:'skins/boss.png', title:{title:'미리보기', sub:'장면 확인', c1:'#ffd34d', c2:'#333'}}); }
   if (QS.get('mgnow')){ if (QS.get('mgnow') === 'tug') S().bossNext = 1; await runMinigame(G); } // 시험용
   for (;;){
     if (token !== loopToken) return;

@@ -57,6 +57,11 @@ export async function makeTrainer(url, height = 1.8){
     if (t.mode === 'cheer'){ aR = -2.9 + Math.sin(t.k*8)*.15; aL = -2.9 - Math.sin(t.k*8)*.15; aRz = .3; aLz = -.3; body.position.y = Math.abs(Math.sin(t.k*6))*.12; }
     if (t.mode === 'walk'){ const w = Math.sin(t.k*8); aR = w*.7; aL = -w*.7; lR = -w*.7; lL = w*.7; }
     if (t.mode === 'sad'){ aR = .1; aL = .1; head.rotation.x = .45; }
+    // 연출용: 쓰다듬기(오른팔을 앞아래로 뻗어 왕복), 앉기, 가리키기, 웃기
+    if (t.mode === 'stroke'){ aR = -.9 + Math.sin(t.k*3)*.25; aRz = -.25 + Math.sin(t.k*3)*.15; head.rotation.x = .25; head.rotation.y = -.3; }
+    if (t.mode === 'sit' || t.mode === 'stroke'){ lR = -1.45; lL = -1.45; }
+    if (t.mode === 'point'){ aR = -1.55; aRz = .05; head.rotation.x = -.05; }
+    if (t.mode === 'laugh'){ head.rotation.x = -.35; aR = .2 + Math.sin(t.k*14)*.08; aL = .2 - Math.sin(t.k*14)*.08; body.position.y = Math.abs(Math.sin(t.k*14))*.02; }
     armR.rotation.set(aR, 0, aRz); armL.rotation.set(aL, 0, aLz); legR.rotation.x = lR; legL.rotation.x = lL;
     if (t.dur && t.k > t.dur && t.mode !== 'idle') t.mode = 'idle';
   };

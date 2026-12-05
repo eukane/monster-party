@@ -34,9 +34,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 #cutin.on{display:block}
 #cutin .ciFlash{position:absolute;inset:0;background:#fff;opacity:0}
 #cutin.go .ciFlash{animation:ciFlash .45s ease-out}
+#cutin.bars .ciFlash{display:none}
+#cutin .ciSkip{display:none}
+#cutin.bars .ciSkip{display:block;position:absolute;right:12px;bottom:10.5vh;color:rgba(255,255,255,.6);font:13px Jua,sans-serif}
 #cutin .ciBar{position:absolute;left:0;right:0;height:9vh;background:#0d0b14;transform:scaleY(0);transition:transform .3s}
 #cutin .ciBar.top{top:0;transform-origin:top} #cutin .ciBar.bot{bottom:0;transform-origin:bottom}
-#cutin.go .ciBar{transform:scaleY(1)}
+#cutin.go .ciBar,#cutin.bars .ciBar{transform:scaleY(1)}
 #cutin .ciBand{position:absolute;left:-10%;width:120%;transform:skewY(-7deg) translateX(-110%);display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 6px 0 rgba(0,0,0,.35)}
 #cutin .ciBand.a{top:13vh;height:7vh;background:#0d0b14;color:var(--c1);font:min(5vw,26px) Jua,sans-serif;letter-spacing:.06em}
 #cutin .ciBand.b{bottom:22vh;height:13vh;background:linear-gradient(90deg,var(--c2),var(--c1),var(--c2));border-top:4px solid #fff;border-bottom:4px solid #fff;transform:skewY(-7deg) translateX(110%)}
@@ -283,7 +286,7 @@ body.inBattle #hudTop,body.inBattle .legend,body.inBattle #ctrl{display:none!imp
 
 <details class="legend"><summary>칸 설명</summary><ul id="legendList"></ul></details>
 <div class="banner" id="banner"></div>
-<div id="cutin"><div class="ciFlash"></div><div class="ciBar top"></div><div class="ciBar bot"></div><div class="ciBand a"><span class="ciTag"></span></div><div class="ciBand b"><span class="ciIcon"></span><span class="ciTitle"></span></div><div class="ciSubWrap"><span class="ciSub"></span></div></div>
+<div id="cutin"><div class="ciFlash"></div><div class="ciBar top"></div><div class="ciBar bot"></div><div class="ciBand a"><span class="ciTag"></span></div><div class="ciBand b"><span class="ciIcon"></span><span class="ciTitle"></span></div><div class="ciSubWrap"><span class="ciSub"></span></div><div class="ciSkip">화면을 누르면 건너뛰기</div></div>
 <div id="evCard"><div class="evTop">이벤트 발생!</div><div class="evReel"></div><div class="evDesc"></div></div>
 
 <div class="hud bot" id="hudBot">

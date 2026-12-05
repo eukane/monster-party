@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import {makeTrainer} from './mcskin.js';
 import {cutIn} from './cutin.js';
+import {playCinema} from './cinema.js';
 
 let H = null; // main.js가 넘겨주는 도구 모음
 export function setupEvents(h){ H = h; }
@@ -24,8 +25,11 @@ async function card(key, desc, opt = {}){
   const c = CARDS[key]; reel.innerHTML = `<i>${c.i}</i>${c.t}`; el.style.setProperty('--c', c.c); el.classList.add('hit'); H.Sound.play('confirm');
   await H.wait(650); el.classList.remove('on', 'hit');
   // 2) 컷인
-  await cutIn(H.G, {title:c.t + '!', sub:desc, icon:c.i, ...opt}, H.Sound);
+  const title = {title:c.t + '!', sub:desc, icon:c.i, tag:opt.tag || '이벤트 발생!', c1:opt.c1 || '#ffd34d', c2:opt.c2 || '#444'};
+  if (opt.scene) await playCinema(H.G, H.Sound, opt.scene, {...opt, title});
+  else await cutIn(H.G, {title:c.t + '!', sub:desc, icon:c.i, ...opt}, H.Sound);
 }
+const BEAST = {raikou:{}, entei:{style:'fire'}, articuno:{bird:true, style:'ice'}, zapdos:{bird:true}, moltres:{bird:true, style:'fire'}, suicune:{}};
 /* ---------- 라운드 시작: 하나를 골라 터뜨린다 ---------- */
 export async function roundEvents(){
   const st = H.S(), E = ev();
@@ -47,7 +51,7 @@ export async function roundEvents(){
   if (key === 'legend'){ await legendCut(); await H.spawnLegend(); return; }
   await EVENTS[key]();
 }
-export async function legendCut(){ const id = H.peekLegend(); await card('legend', `전설의 포켓몬 ${nm(id)}이(가) 하늘에서 내려와요!`, {mon:id, anim:'roar', fx:'storm', c1:'#ffd34d', c2:'#1e0f42', dark:true, height:2.8, sound:'fx_boom'}); }
+export async function legendCut(){ const id = H.peekLegend(); await card('legend', `전설의 포켓몬 ${nm(id)}이(가) 하늘에서 내려와요!`, {scene:id === 'mewtwo' ? 'mewtwo' : id === 'hooh' ? 'hooh' : 'beast', mon:id, ...(BEAST[id] || {}), c1:'#ffd34d', c2:'#1e0f42'}); }
 const leader = () => { const st = H.S(); return [...st.players].sort((a, b) => H.score(b) - H.score(a) || b.coins - a.coins || a.i - b.i)[0]; };
 const last = () => { const st = H.S(); return [...st.players].sort((a, b) => H.score(a) - H.score(b) || a.coins - b.coins || b.i - a.i)[0]; };
 const freeNodes = () => { const st = H.S(), E = ev(); return H.POS.map((_, i) => i).filter(i => i !== H.BOARD.start && !H.GYM[i] && H.NEXT(i).length < 2 && !(st.legend && st.legend.node === i) && !(E.runner && E.runner.node === i) && !(E.myth && E.myth.node === i) && !(E.loot && E.loot.node === i)); };
@@ -60,7 +64,7 @@ const EVENTS = {
   /* 준전설 질주: 길을 따라 달린다. 지나가기만 해도 만난다 */
   async runner(){
     const E = ev(), id = H.rpick(H.EV.sub), node = pickNode();
-    await card('runner', `${nm(id)}이(가) 길을 질주해요! 지나가기만 해도 만날 수 있어요.`, {mon:id, anim:'walk', fx:'speed', c1:'#ffb36b', c2:'#a8260d', face:-Math.PI/2, height:2.4});
+    await card('runner', `${nm(id)}이(가) 길을 질주해요! 지나가기만 해도 만날 수 있어요.`, {scene:'beast', mon:id, ...(BEAST[id] || {}), c1:'#ffb36b', c2:'#a8260d'});
     E.runner = {id, node, left:3}; await drawRunner();
     H.G.camFocus = focus(spot(node)); runnerA.wrap.position.copy(spot(node)).add(new THREE.Vector3(-8, 0, 0));
     runnerA.play('walk'); await anim(700, k => runnerA.wrap.position.copy(spot(node)).add(new THREE.Vector3(-8*(1 - k), 0, 0)));
@@ -70,14 +74,14 @@ const EVENTS = {
   /* 환상 포켓몬: 어느 칸에 숨어 반짝인다 */
   async myth(){
     const E = ev(), id = H.rpick(H.EV.myth), node = pickNode();
-    await card('myth', `어딘가에서 반짝임이… ${nm(id)}의 기척이 느껴져요! 반짝이는 칸에 멈춰 보세요.`, {mon:id, anim:'glad', fx:'sparkle', float:true, c1:'#ffd6f0', c2:'#7a2ab0', height:1.6, sound:'sparkle'});
+    await card('myth', `어딘가에서 반짝임이… ${nm(id)}의 기척이 느껴져요! 반짝이는 칸에 멈춰 보세요.`, {scene:'myth', mon:id, c1:'#ffd6f0', c2:'#7a2ab0'});
     E.myth = {id, node, left:4}; drawMyth();
     H.G.camFocus = focus(spot(node), 1.4); await H.wait(2200); H.G.camFocus = null; await H.wait(300);
   },
   /* 로켓단 습격: 1등 코인을 훔쳐 자루에 숨김 */
   async rocket(){
     const st = H.S(), E = ev(), top = leader(), a = H.G.actors[top.i], amt = Math.max(3, Math.round(top.coins*.3));
-    await card('rocket', `로켓단이 1등 ${top.name}의 코인을 노려요!`, {skin:'skins/rocket.png', pose:'wave', fx:'smoke', c1:'#ff4040', c2:'#141218', dark:true, height:2.0, sound:'fx_ko'});
+    await card('rocket', `로켓단이 1등 ${top.name}의 코인을 노려요!`, {scene:'rocket', skin:'skins/boss.png', c1:'#ff4040', c2:'#141218'});
     const p = a.wrap.position.clone(); H.G.camFocus = focus(p); await H.wait(800);
     const doll = await makeTrainer('skins/rocket.png', 1.7); doll.root.position.copy(p).add(new THREE.Vector3(1.3, 0, .2)); doll.root.lookAt(p.x, doll.root.position.y, p.z); H.scene.add(doll.root);
     const tick = dt => doll.update(dt); H.G.tick.push(tick);
@@ -93,7 +97,7 @@ const EVENTS = {
   /* 고양이돈 바닥: 나옹이 여러 칸에 코인을 뿌림 → 지나가며 줍기 */
   async payday(){
     const E = ev(); E.coins = {};
-    await card('payday', '나옹이 고양이돈 바닥을 썼어요! 길에 떨어진 코인은 지나가기만 해도 주워요.', {mon:'meowth', anim:'glad', fx:'coins', c1:'#ffe680', c2:'#b87800', height:1.7, sound:'coins'});
+    await card('payday', '나옹이 고양이돈 바닥을 썼어요! 길에 떨어진 코인은 지나가기만 해도 주워요.', {scene:'payday', c1:'#ffe680', c2:'#b87800'});
     const gl = await H.fetchMonSafe('meowth'), m = new H.Actor(gl, 1.1); H.scene.add(m.wrap); const tick = dt => m.update(dt); H.G.tick.push(tick);
     // 이어진 길을 따라 8칸 정도 뿌린다
     let n = H.rpick(freeNodes()); const path = [n]; for (let k = 0; k < 12; k++){ n = H.rpick(H.NEXT(n)); path.push(n); }
@@ -111,20 +115,20 @@ const EVENTS = {
   /* 소나기: 이번 라운드 파랑 칸 2배, 물 포켓몬이 잘 나옴 */
   async rain(){
     ev().rain = true; setRain(true); H.G.overview = true; await H.wait(600);
-    await card('rain', '이번 라운드는 소나기! 파랑 칸 코인 2배, 풀숲에서 물 타입 포켓몬이 잘 나와요.', {mon:H.POOLS[1].common[0], anim:'glad', fx:'rain', c1:'#9fd0ff', c2:'#1a2f5a', dark:true, height:1.6, sound:'fx_water'});
+    await card('rain', '이번 라운드는 소나기! 파랑 칸 코인 2배, 풀숲에서 물 타입 포켓몬이 잘 나와요.', {scene:'rain', mon:H.POOLS[1].common[0], c1:'#9fd0ff', c2:'#1a2f5a'});
     H.G.overview = false; await H.wait(300);
   },
   /* 체육관 세일: 이번 라운드 도전비 무료 */
   async sale(){
     ev().sale = true; const g = H.S().activeGym; H.G.camFocus = focus(spot(g), 1.3); await H.wait(600);
     H.bfx.emit({at:spot(g).setY(2), n:60, spread:3, v:new THREE.Vector3(0, 3, 0), life:1.5, grav:3, c0:'#ffffff', c1:'#2fa860', s0:.25, s1:.05, glow:true}); H.Sound.play('sparkle');
-    await card('sale', `이번 라운드 동안 ${H.GYM[g].town || ''} 체육관 도전비가 무료예요!`, {skin:H.GYM[g].skin ? `skins/${H.GYM[g].skin}.png` : 'skins/rocket.png', pose:'cheer', fx:'confetti', c1:'#7fe0a0', c2:'#17643a', height:2.0, tag:`관장 ${H.GYM[g].leader || ''}의 선언`});
+    await card('sale', `이번 라운드 동안 ${H.GYM[g].town || ''} 체육관 도전비가 무료예요!`, {scene:'sale', skin:H.GYM[g].skin ? `skins/${H.GYM[g].skin}.png` : 'skins/oak.png', color:H.GYM[g].c, c1:'#7fe0a0', c2:'#17643a', tag:`관장 ${H.GYM[g].leader || ''}의 선언`});
     H.G.camFocus = null; await H.wait(300);
   },
   /* 박사의 선물: 꼴찌에게 선물 상자 */
   async gift(){
     const pl = last(), a = H.G.actors[pl.i], p = a.wrap.position.clone();
-    await card('gift', `박사님이 꼴찌 ${pl.name}에게 선물을 보냈어요!`, {mon:H.G.actors[pl.i].file, anim:'glad', fx:'confetti', c1:'#ffd0a0', c2:'#a0522d', height:1.8});
+    await card('gift', `박사님이 꼴찌 ${pl.name}에게 선물을 보냈어요!`, {scene:'gift', c1:'#ffd0a0', c2:'#a0522d'});
     H.G.camFocus = focus(p); await H.wait(700);
     const box = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(.6, .5, .6), H.toon('#e2463c')), lid = new THREE.Mesh(new THREE.BoxGeometry(.66, .14, .66), H.toon('#e2463c'));
     const rib1 = new THREE.Mesh(new THREE.BoxGeometry(.62, .52, .12), H.toon('#ffd34d')), rib2 = rib1.clone(); rib2.rotation.y = Math.PI/2; lid.position.y = .32; box.add(body, lid, rib1, rib2); H.scene.add(box);
@@ -182,7 +186,9 @@ export async function onStep(pl, node){
 export async function onLand(pl){
   const st = H.S(), E = ev(), a = H.G.actors[pl.i], p = a.wrap.position.clone();
   if (E.loot && E.loot.node === pl.node){
-    const c = E.loot.coins; E.loot = null; drawLoot(); pl.coins += c; a.play('glad', true);
+    const c = E.loot.coins; E.loot = null; drawLoot();
+    await playCinema(H.G, H.Sound, 'loot', {mon:a.file, title:{title:'되찾았다!', sub:`${pl.name}이(가) 로켓단 자루에서 코인 ${c}개를 되찾았어요`, tag:'로켓단 자루 발견', icon:'R', c1:'#ffd34d', c2:'#8a1a1a'}});
+    pl.coins += c; a.play('glad', true);
     H.coinBurst(p.clone().setY(1.2), 8); H.popText(`+${c}`, '#ffd21c', p.clone().setY(2.5), '#7a5200'); H.Sound.play('coins');
     H.say(`${pl.name}: 로켓단 자루를 찾았다! 코인 ${c}개 획득!`); H.drawPlayers(); await H.wait(1800); return true;
   }
@@ -191,7 +197,8 @@ export async function onLand(pl){
     const gl = await H.fetchMonSafe(m.id), A = new H.Actor(gl, 1.3); A.wrap.position.copy(p).add(new THREE.Vector3(1.2, 1.2, 0)); H.scene.add(A.wrap); const tick = dt => A.update(dt); H.G.tick.push(tick);
     H.G.camFocus = focus(p); H.bfx.flash(A.wrap.position.clone(), '#ffffff', 10, .4); H.sparkles(A.wrap.position.clone(), '#ffd6f0', 24); H.Sound.play('sparkle');
     A.play('glad', true); await H.wait(1400);
-    await cutIn(H.G, {title:m.id === 'celebi' ? '시간 여행!' : '변신 장난!', sub:m.id === 'celebi' ? `${nm(m.id)}이(가) 시간을 되감아 게임이 1라운드 늘어나요` : `${nm(m.id)}이(가) 장난으로 두 사람의 자리를 바꿔요`, tag:`${pl.name}이(가) ${nm(m.id)}을(를) 만났다!`, icon:'✦', mon:m.id, anim:'glad', fx:'sparkle', float:true, c1:m.id === 'celebi' ? '#b8ffb0' : '#ffd6f0', c2:m.id === 'celebi' ? '#1f6a3a' : '#7a2ab0', height:1.6, sound:'sparkle'}, H.Sound);
+    const tg0 = leader() === pl ? last() : leader();
+    await playCinema(H.G, H.Sound, m.id === 'celebi' ? 'timetravel' : 'prank', {monA:a.file, monB:H.G.actors[tg0.i].file, title:{title:m.id === 'celebi' ? '시간 여행!' : '변신 장난!', sub:m.id === 'celebi' ? `${nm(m.id)}이(가) 시간을 되감아 게임이 1라운드 늘어나요` : `${nm(m.id)}의 장난으로 ${pl.name}과(와) ${tg0.name}의 자리가 바뀌어요`, tag:`${pl.name}이(가) ${nm(m.id)}을(를) 만났다!`, icon:'✦', c1:m.id === 'celebi' ? '#b8ffb0' : '#ffd6f0', c2:m.id === 'celebi' ? '#1f6a3a' : '#7a2ab0'}});
     if (m.id === 'celebi'){
       H.S().turns = (H.S().turns || 0) + 1; H.addTurn();
       H.say(`세레비의 시간 여행! 게임이 1라운드 늘어났어요. ${pl.name}에게는 이상한사탕 선물!`);
