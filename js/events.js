@@ -4,9 +4,14 @@ import * as THREE from 'three';
 import {makeTrainer} from './mcskin.js';
 import {cutIn} from './cutin.js';
 import {playCinema} from './cinema.js';
+import {makeRift, DW_POOL} from './distortion.js';
+import {setOtherworld} from './world.js';
 
 let H = null; // main.js가 넘겨주는 도구 모음
-export function setupEvents(h){ H = h; }
+export function setupEvents(h){ H = h;
+  // 깨어진 세계 칸의 풀숲은 고스트·드래곤 위주
+  h.G.poolAt = node => (h.BOARD.dw && node >= h.BOARD.dw.first) ? DW_POOL : null;
+  h.G.zoneNameAt = node => (h.BOARD.dw && node >= h.BOARD.dw.first) ? '깨어진 세계' : null; }
 const ev = () => { const st = H.S(); return st.ev || (st.ev = {}); };
 const nm = id => (H.MON[id] || {n:id}).n;
 
@@ -14,7 +19,7 @@ const nm = id => (H.MON[id] || {n:id}).n;
 const CARDS = {
   legend:{t:'전설 강림', c:'#7a3ad8', i:'★'}, runner:{t:'준전설 질주', c:'#d4380d', i:'≫'}, myth:{t:'환상의 반짝임', c:'#e65aa8', i:'✦'},
   rocket:{t:'로켓단 습격', c:'#2a2730', i:'R'}, payday:{t:'고양이돈 바닥', c:'#e0a000', i:'¤'}, rain:{t:'소나기', c:'#2f80dd', i:'☂'},
-  sale:{t:'체육관 세일', c:'#2fa860', i:'%'}, gift:{t:'박사의 선물', c:'#8a5a32', i:'♥'}
+  sale:{t:'체육관 세일', c:'#2fa860', i:'%'}, gift:{t:'박사의 선물', c:'#8a5a32', i:'♥'}, rift:{t:'깨어진 세계의 틈', c:'#5a2a8a', i:'◈'}
 };
 async function card(key, desc, opt = {}){
   // 1) 짧은 룰렛: 어떤 이벤트일지 돌아가다 멈춤
@@ -31,7 +36,7 @@ async function card(key, desc, opt = {}){
 }
 const BEAST = {raikou:{}, entei:{style:'fire'}, articuno:{bird:true, style:'ice'}, zapdos:{bird:true}, moltres:{bird:true, style:'fire'}, suicune:{}};
 // 포켓몬마다 어떤 장면을 쓰는지
-const SCENE_OF = id => ({mewtwo:'mewtwo', hooh:'hooh', groudon:'groudon', kyogre:'kyogre', rayquaza:'rayquaza', regirock:'regi', regice:'regi', registeel:'regi', latias:'lati', latios:'lati', jirachi:'jirachi', mew:'myth', celebi:'myth'})[id] || 'beast';
+const SCENE_OF = id => ({dialga:'dialga', palkia:'palkia', giratina:'giratina', uxie:'lake', mesprit:'lake', azelf:'lake', heatran:'heatran', regigigas:'regigigas', cresselia:'cresselia', darkrai:'darkrai', shaymin:'shaymin', mewtwo:'mewtwo', hooh:'hooh', groudon:'groudon', kyogre:'kyogre', rayquaza:'rayquaza', regirock:'regi', regice:'regi', registeel:'regi', latias:'lati', latios:'lati', jirachi:'jirachi', mew:'myth', celebi:'myth'})[id] || 'beast';
 /* ---------- 라운드 시작: 하나를 골라 터뜨린다 ---------- */
 export async function roundEvents(){
   const st = H.S(), E = ev();
@@ -48,6 +53,7 @@ export async function roundEvents(){
   const top = leader(); add('rocket', !E.loot && top && top.coins >= 8 ? 1 : 0);
   add('payday', !E.coins || !Object.keys(E.coins).length ? 1 : 0);
   add('rain', 1); add('sale', .8); add('gift', 1);
+  add('rift', H.BOARD.dw && !E.rift ? 1.2 : 0);
   let sum = opts.reduce((a, o) => a + o[1], 0), r = H.rnd()*sum, key = opts[0][0];
   for (const [k, w] of opts){ if ((r -= w) <= 0){ key = k; break; } }
   if (key === 'legend'){ await legendCut(); await H.spawnLegend(); return; }
@@ -56,13 +62,24 @@ export async function roundEvents(){
 export async function legendCut(){ const id = H.peekLegend(); await card('legend', `전설의 포켓몬 ${nm(id)}이(가) 하늘에서 내려와요!`, {scene:SCENE_OF(id), mon:id, ...(BEAST[id] || {}), c1:'#ffd34d', c2:'#1e0f42'}); }
 const leader = () => { const st = H.S(); return [...st.players].sort((a, b) => H.score(b) - H.score(a) || b.coins - a.coins || a.i - b.i)[0]; };
 const last = () => { const st = H.S(); return [...st.players].sort((a, b) => H.score(a) - H.score(b) || a.coins - b.coins || b.i - a.i)[0]; };
-const freeNodes = () => { const st = H.S(), E = ev(); return H.POS.map((_, i) => i).filter(i => i !== H.BOARD.start && !H.GYM[i] && H.NEXT(i).length < 2 && !(st.legend && st.legend.node === i) && !(E.runner && E.runner.node === i) && !(E.myth && E.myth.node === i) && !(E.loot && E.loot.node === i)); };
-const pickNode = () => { const st = H.S(); if (st.evNode != null){ const n = +st.evNode; st.evNode = null; return n; } return H.rpick(freeNodes()); };
+const freeNodes = () => { const st = H.S(), E = ev(); return H.POS.map((_, i) => i).filter(i => !isDWn(i) && !(E.rift && E.rift.nodes.includes(i)) && i !== H.BOARD.start && !H.GYM[i] && H.NEXT(i).length < 2 && !(st.legend && st.legend.node === i) && !(E.runner && E.runner.node === i) && !(E.myth && E.myth.node === i) && !(E.loot && E.loot.node === i)); };
+const pickNode = () => { const st = H.S(); if (st.evNode != null){ const n = +st.evNode; st.evNode = null; return n; } const f = freeNodes(); return H.rpick(f.length ? f : H.POS.map((_, i) => i).filter(i => !isDWn(i) && !H.GYM[i] && i !== H.BOARD.start)); };
 const spot = n => H.POS[n].clone().setY(H.TILE_Y);
 const focus = (p, far = 1) => ({at:p.clone().setY(1.0), pos:p.clone().add(new THREE.Vector3(0, 9.5*far, 5.5*far))});
 const anim = (ms, fn) => new Promise(res => { const t0 = performance.now(); const f = now => { const k = Math.min(1, (now - t0)/ms); fn(k); if (k < 1) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
 
+const isDWn = i => !!(H.BOARD.dw && i >= H.BOARD.dw.first);
 const EVENTS = {
+  // 깨어진 세계의 틈: 기라티나가 하늘을 찢고, 신오 곳곳에 틈 칸 세 개가 4라운드 동안 열린다
+  async rift(){
+    const E = ev(), nodes = [];
+    for (let k = 0; k < 3; k++){ const c = freeNodes().filter(i => !nodes.includes(i) && nodes.every(j => H.POS[j].distanceTo(H.POS[i]) > 10)); if (c.length) nodes.push(H.rpick(c)); }
+    if (new URLSearchParams(location.search).get('riftall')) nodes.splice(0, 3, ...freeNodes());   // 시험용: 모든 빈칸이 틈
+    await card('rift', '기라티나가 하늘을 찢었어요! 보라색 틈 칸에 멈추면 깨어진 세계로 빨려 들어가요.', {scene:'giratina', mon:'giratina', c1:'#d8b8ff', c2:'#1a0a2a'});
+    E.rift = {nodes, left:4}; drawRifts();
+    for (const n of nodes.slice(0, 3)){ H.G.camFocus = focus(H.POS[n].clone()); H.Sound.play('appear'); await H.wait(900); }
+    H.G.camFocus = null; H.say('틈 칸은 4라운드 동안 열려 있어요. 안에서는 칸이 뒤집혀 있어요!'); await H.wait(1400);
+  },
   /* 준전설 질주: 길을 따라 달린다. 지나가기만 해도 만난다 */
   async runner(){
     const E = ev(), id = H.rpick(H.EV.sub), node = pickNode();
@@ -155,6 +172,7 @@ export async function roundTick(){
     if (E.runner.left <= 0){ H.say(`${nm(E.runner.id)}은(는) 먼 곳으로 달려가 버렸다…`); await H.wait(1200); E.runner = null; clearRunner(); }
     else await runRunner(6 + H.rint(4), `${nm(E.runner.id)}이(가) 길을 따라 달려요! (${E.runner.left}라운드 남음)`);
   }
+  if (E.rift){ E.rift.left--; if (E.rift.left <= 0){ H.say('틈이 닫혔어요. 깨어진 세계로 가는 길이 사라졌어요.'); E.rift = null; drawRifts(); await H.wait(1200); } }
   if (E.myth){ E.myth.left--; if (E.myth.left <= 0){ H.say(`반짝임이 사라졌다… ${nm(E.myth.id)}은(는) 떠나 버렸다.`); E.myth = null; drawMyth(); await H.wait(1200); } }
 }
 async function runRunner(steps, msg){
@@ -187,6 +205,14 @@ export async function onStep(pl, node){
 /* ---------- 멈춘 칸 ---------- */
 export async function onLand(pl){
   const st = H.S(), E = ev(), a = H.G.actors[pl.i], p = a.wrap.position.clone();
+  if (E.rift && E.rift.nodes.includes(pl.node)){ await enterDW(pl); return true; }
+  const D = H.BOARD.dw;
+  if (D && pl.node === D.orb){
+    await playCinema(H.G, H.Sound, 'orb', {mon:a.file, title:{title:'백금옥!', sub:`${pl.name}이(가) 백금옥을 얻었어요. 다음 전설 포켓몬 포획이 쉬워져요(기라티나는 오리진폼으로!)`, tag:'깨어진 세계', icon:'◈', c1:'#ffe680', c2:'#2a1a40'}});
+    pl.orb = true; pl.coins += 3; a.play('glad', true); H.sparkles(p.clone().setY(1.4), '#ffe680', 24); H.popText('백금옥!', '#ffe680', p.clone().setY(2.5), '#5a3a00');
+    H.say(`${pl.name}: 백금옥과 코인 3개를 얻었어요!`); H.drawPlayers(); await H.wait(1600); return true;
+  }
+  if (D && D.flip.has(pl.node)){ H.popText('뒤집힌 칸!', '#d8b8ff', p.clone().setY(2.9), '#2a0a4a', .8); H.Sound.play('question'); await H.wait(700); }
   if (E.loot && E.loot.node === pl.node){
     const c = E.loot.coins; E.loot = null; drawLoot();
     await playCinema(H.G, H.Sound, 'loot', {mon:a.file, title:{title:'되찾았다!', sub:`${pl.name}이(가) 로켓단 자루에서 코인 ${c}개를 되찾았어요`, tag:'로켓단 자루 발견', icon:'R', c1:'#ffd34d', c2:'#8a1a1a'}});
@@ -200,6 +226,15 @@ export async function onLand(pl){
     H.G.camFocus = focus(p); H.bfx.flash(A.wrap.position.clone(), '#ffffff', 10, .4); H.sparkles(A.wrap.position.clone(), '#ffd6f0', 24); H.Sound.play('sparkle');
     A.play('glad', true); await H.wait(1400);
     const tg0 = leader() === pl ? last() : leader();
+    if (m.id === 'darkrai' || m.id === 'shaymin'){
+      const dk = m.id === 'darkrai', others = H.S().players.filter(q => q !== pl);
+      await playCinema(H.G, H.Sound, dk ? 'nightmare' : 'flowers', {monA:a.file, title:dk ? {title:'악몽!', sub:`${nm(m.id)}이(가) 다른 트레이너들에게 악몽을 꾸게 해요. 모두 코인 2개를 떨어뜨려요!`, tag:`${pl.name}이(가) ${nm(m.id)}을(를) 만났다!`, icon:'☾', c1:'#c8b8ff', c2:'#0a0614'}
+        : {title:'감사의 꽃!', sub:`${nm(m.id)}이(가) 꽃을 피워요. 모두 코인 2개, ${pl.name}은(는) 6개!`, tag:`${pl.name}이(가) ${nm(m.id)}을(를) 만났다!`, icon:'✿', c1:'#ffd6ec', c2:'#2f8a3a'}});
+      let got = 0;
+      if (dk){ for (const q of others){ const t = Math.min(2, q.coins); q.coins -= t; got += t; H.popText(`-${t}`, '#c8b8ff', H.G.actors[q.i].wrap.position.clone().setY(2.4), '#1a0a2a', .7); } pl.coins += got; H.say(`${pl.name}: 다크라이의 악몽! 다른 트레이너들이 떨어뜨린 코인 ${got}개를 주웠어요.`); H.Sound.play('lose'); }
+      else { for (const q of others){ q.coins += 2; H.popText('+2', '#ffd21c', H.G.actors[q.i].wrap.position.clone().setY(2.4), '#7a5200', .7); } pl.coins += 6; H.coinBurst(p.clone().setY(1.2), 6); H.say(`${pl.name}: 쉐이미가 꽃을 피웠어요! 모두 코인 2개, ${pl.name}은(는) 6개!`); H.Sound.play('coins'); }
+      a.play('glad', true); H.scene.remove(A.wrap); H.G.tick.splice(H.G.tick.indexOf(tick), 1); H.G.camFocus = null; H.drawPlayers(); await H.wait(2000); return true;
+    }
     if (m.id === 'jirachi'){
       await playCinema(H.G, H.Sound, 'wish', {monA:a.file, title:{title:'소원!', sub:`${nm(m.id)}이(가) ${pl.name}의 소원을 들어줘요. 빛기둥 체육관 바로 앞으로!`, tag:`${pl.name}이(가) ${nm(m.id)}을(를) 만났다!`, icon:'★', c1:'#ffe680', c2:'#1a2a6a'}});
       const g = st.activeGym, dest = H.BOARD.prevOf[g][0], n1 = pl.node; pl.node = dest; H.settle(n1); a.wrap.position.copy(H.standPos(pl)); H.settle(dest); pl.coins += 5;
@@ -282,8 +317,42 @@ function drawCoins(){
   coinG = new THREE.Group(); for (const [n, c] of Object.entries(E.coins)){ const g = new THREE.Group(); for (let k = 0; k < c; k++){ const m = new THREE.Mesh(coinGeo, coinMat); m.position.y = .3 + k*.07; m.rotation.z = k*.2; g.add(m); } g.position.copy(spot(+n)); g.userData.base = g.position.y; coinG.add(g); }
   H.scene.add(coinG);
 }
-export async function redraw(){ drawWeather(); setRain(isRain()); drawMyth(); drawLoot(); drawCoins(); await drawRunner(); }
-export function clearAll(){ if (wxG){ H.scene.remove(wxG); wxG = null; } clearRunner(); for (const o of [mythFx, lootG, coinG]) if (o) H.scene.remove(o); mythFx = lootG = coinG = null; setRain(false); }
+export async function redraw(){ drawWeather(); setRain(isRain()); drawMyth(); drawLoot(); drawCoins(); drawRifts(); await drawRunner(); }
+export function clearAll(){ if (wxG){ H.scene.remove(wxG); wxG = null; } if (riftG){ H.scene.remove(riftG); riftG = null; } clearRunner(); for (const o of [mythFx, lootG, coinG]) if (o) H.scene.remove(o); mythFx = lootG = coinG = null; setRain(false); }
+
+/* ---------- 깨어진 세계 ---------- */
+export const kindAt = (node, k) => (H && H.BOARD.dw && H.BOARD.dw.flip.has(node)) ? (k === 'blue' ? 'red' : k === 'red' ? 'blue' : k) : k;
+let riftG = null;
+function drawRifts(){ if (riftG){ H.scene.remove(riftG); riftG = null; } const E = ev(); if (!E.rift) return; riftG = new THREE.Group();
+  for (const n of E.rift.nodes){ const p = H.POS[n], r = makeRift(THREE, .9); r.position.set(p.x, 1.35, p.z); r.userData.face = true; riftG.add(r);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(.75, .95, 32), new THREE.MeshBasicMaterial({color:'#b06aff', transparent:true, opacity:.8, blending:THREE.AdditiveBlending, depthWrite:false})); ring.rotation.x = -Math.PI/2; ring.position.set(p.x, H.TILE_Y + .03, p.z); riftG.add(ring); }
+  H.scene.add(riftG); }
+// 틈 칸에 멈춤: 빨려 들어가 깨어진 세계 첫 칸으로
+async function enterDW(pl){
+  const D = H.BOARD.dw, a = H.G.actors[pl.i], p0 = a.wrap.position.clone(), from = pl.node;
+  H.say(`${pl.name}: 틈이 끌어당겨요…!`); H.Sound.play('fx_wind'); H.G.camFocus = focus(p0);
+  await spinAway(a, p0.clone().setY(1.35));
+  await playCinema(H.G, H.Sound, 'warp', {mon:a.file, title:{title:'깨어진 세계', sub:'위아래가 뒤집힌 세계예요. 칸 효과도 반대로 일어나요!', tag:`${pl.name}이(가) 빨려 들어갔다`, icon:'◈', c1:'#d8b8ff', c2:'#1a0a2a'}});
+  pl.node = D.entry; H.settle(from); a.wrap.scale.setScalar(1); a.wrap.rotation.set(0, 0, 0); a.wrap.position.copy(H.standPos(pl)); H.settle(D.entry);
+  H.G.camFocus = null; a.play('glad', true); H.bfx.flash(a.wrap.position.clone().setY(1), '#c9a8ff', 8, .4); H.Sound.play('sparkle');
+  H.say(`${pl.name}: 깨어진 세계에 떨어졌어요! 끝까지 가면 세 갈래 틈 중 하나로 나갈 수 있어요.`); H.drawPlayers(); await H.wait(1800);
+}
+async function spinAway(a, c){
+  await new Promise(r => { const t0 = performance.now(), p = a.wrap.position.clone(); const f = now => { const k = Math.min(1, (now - t0)/900), e = k*k;
+    a.wrap.position.lerpVectors(p, c, e); a.wrap.rotation.y += .35 + k*.6; a.wrap.scale.setScalar(Math.max(.02, 1 - e)); if (Math.random() < .7) H.bfx.emit({at:c.clone(), n:2, spread:.9, life:.5, c0:'#ffffff', c1:'#b06aff', s0:.12, s1:.02, glow:true}); if (k < 1) requestAnimationFrame(f); else r(); }; requestAnimationFrame(f); });
+}
+// 깨어진 세계의 끝에서 틈으로 나가는 걸음: 한 칸 걷는 대신 순간이동
+export async function warpStep(pl, from, to){
+  const D = H && H.BOARD.dw; if (!D || from !== D.end) return false;
+  const a = H.G.actors[pl.i], e = D.edges.find(x => x.first === to);
+  H.Sound.play('fx_wind'); await spinAway(a, a.wrap.position.clone().add(new THREE.Vector3(0, 1.3, -1.8)));
+  pl.node = to; a.wrap.position.copy(H.POS[to]).setY(H.TILE_Y); a.wrap.rotation.set(0, 0, 0);
+  H.G.camFocus = focus(H.POS[to].clone()); await H.wait(500);
+  await new Promise(r => { const t0 = performance.now(); const f = now => { const k = Math.min(1, (now - t0)/500); a.wrap.scale.setScalar(Math.max(.02, k)); if (k < 1) requestAnimationFrame(f); else r(); }; requestAnimationFrame(f); });
+  H.bfx.flash(a.wrap.position.clone().setY(1), '#c9a8ff', 8, .4); H.sparkles(a.wrap.position.clone().setY(1.2), '#c9a8ff', 20); H.Sound.play('sparkle');
+  H.say(`${pl.name}: ${e ? e.label : '틈'}으로 빠져나왔어요!`); H.G.camFocus = null; await H.wait(600);
+  pl.node = from; return true;   // move()가 이어서 pl.node를 to로 바꾼다
+}
 
 /* ---------- 비 ---------- */
 let rain = null, rainOn = false;
@@ -295,6 +364,8 @@ function setRain(on){
 }
 export function update(dt, time){
   if (!H) return;
+  if (H.BOARD.dw){ const k = THREE.MathUtils.smoothstep(H.cam.position.x, 120, 220); setOtherworld(k); const sk = H.BOARD.dw.sky; if (sk){ sk.visible = k > .01; sk.material.uniforms.k.value = k; } } else setOtherworld(0);
+  if (riftG) riftG.children.forEach(o => { if (o.userData.tick){ o.userData.tick(time); o.lookAt(H.cam.position.x, o.position.y, H.cam.position.z); } });
   if (rain && rainOn){ const p = rain.geometry.attributes.position.array, c = H.cam.position; for (let k = 0; k < p.length; k += 6){ p[k+1] -= dt*26; p[k+4] -= dt*26; if (p[k+4] < -1){ const x = c.x + (Math.random() - .5)*60, z = c.z - 10 + (Math.random() - .5)*60, y = 22 + Math.random()*10; p[k] = x; p[k+1] = y; p[k+2] = z; p[k+3] = x - .1; p[k+4] = y - .9; p[k+5] = z; } } rain.geometry.attributes.position.needsUpdate = true;
     if (Math.random() < .6){ const c2 = H.cam.position; H.bfx.emit({at:new THREE.Vector3(c2.x + (Math.random() - .5)*20, .15, c2.z - 9 + (Math.random() - .5)*14), n:1, life:.35, c0:'#ffffff', c1:'#bfdcff', s0:.15, s1:.02}); } }
   H.renderer.toneMappingExposure = THREE.MathUtils.lerp(H.renderer.toneMappingExposure, rainOn ? .78 : 1, Math.min(1, dt*2));

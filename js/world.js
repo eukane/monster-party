@@ -82,6 +82,16 @@ export function setNight(k){
   for (const g of glows) g.material.opacity = g.userData.a*k; for (const f of nightHooks) f(k);
 }
 export const isNightNow = () => nightK;
+// 깨어진 세계 하늘: 카메라가 그쪽에 가면 k=1로 섞는다(신오는 낮만 있다)
+const DWC = {hs:'#c8b4f0', hg:'#2a1a3a', hi:.85, sc:'#e0d0ff', si:1.3, top:'#0c0618', mid:'#2e1a4a', bot:'#5a3a6e', fog:'#2a1a40'};
+let dwK = 0;
+export function setOtherworld(k){
+  if (Math.abs(k - dwK) < 1e-3) return; dwK = k;
+  hemi.color.copy(mix(DAY.hs, DWC.hs, k)); hemi.groundColor.copy(mix(DAY.hg, DWC.hg, k)); hemi.intensity = THREE.MathUtils.lerp(DAY.hi, DWC.hi, k);
+  sun.color.copy(mix(DAY.sc, DWC.sc, k)); sun.intensity = THREE.MathUtils.lerp(DAY.si, DWC.si, k);
+  const u = sky.material.uniforms; u.top.value.copy(mix(DAY.top, DWC.top, k)); u.mid.value.copy(mix(DAY.mid, DWC.mid, k)); u.bot.value.copy(mix(DAY.bot, DWC.bot, k));
+  scene.fog.color.copy(mix(DAY.fog, DWC.fog, k));
+}
 const glows = [];
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,240,190,1)'); gr.addColorStop(.35, 'rgba(255,200,110,.55)'); gr.addColorStop(1, 'rgba(255,170,60,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 function addGlow(x, y, z, size = 1.4, a = .9){ const m = new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false})); m.position.set(x, y, z); m.scale.setScalar(size); m.userData.a = a; root.add(m); glows.push(m); }
@@ -317,7 +327,7 @@ export function buildWorld(){
   landCirc = (def.land || []).map(([x, z, r]) => [x*S, z*S, r*S]);
   hillDefs = (def.hills || []).map(h => ({...h, x:h.at[0]*S, z:h.at[1]*S, r:h.r*S}));
   // 범위
-  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of POS){ x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of POS.slice(0, BOARD.dw ? BOARD.dw.first : POS.length)){ x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
   const cx = (x0 + x1)/2, cz = (z0 + z1)/2, half = Math.max(x1 - x0, z1 - z0)/2 + 14;
   BOARD.bounds = {x0, x1, z0, z1, cx, cz};
   // 지형 높이 격자
@@ -407,7 +417,7 @@ function buildRoads(){
   // 갈림길 바닥 화살표
   for (let i = 0; i < POS.length; i++){
     if (NEXT(i).length < 2) continue;
-    for (const n of NEXT(i)){ const d = POS[n].clone().sub(POS[i]).setY(0).normalize(), p = POS[i].clone().addScaledVector(d, 1.25);
+    for (const n of NEXT(i)){ if (POS[n].distanceTo(POS[i]) > 30) continue; const d = POS[n].clone().sub(POS[i]).setY(0).normalize(), p = POS[i].clone().addScaledVector(d, 1.25);
       const a = new THREE.Mesh(floorArrow, floorArrowMat); a.rotation.y = Math.atan2(d.x, d.z); a.position.set(p.x, groundH(p.x, p.z) + .07, p.z); root.add(a); }
   }
 }
@@ -424,12 +434,13 @@ function plankTex(){
 /* 칸: 길에 박힌 얇은 원판 */
 function buildTiles(){
   const baseGeo = new THREE.CylinderGeometry(.8, .86, .16, 40), topGeo = new THREE.CircleGeometry(.68, 40), rim = toon('#fbfaf3');
+  // 깨어진 세계의 뒤집힌 칸은 글씨도 거꾸로 놓는다
   for (let i = 0; i < POS.length; i++){
     const k = KINDS[i], gym = GYM[i], color = gym ? gym.c : KIND[k].c;
     const y = TILE_Y;
     const base = new THREE.Mesh(baseGeo, rim); base.position.copy(POS[i]).setY(y - .08); base.castShadow = false; base.receiveShadow = true; root.add(base);
     const tex = iconTex(gym ? gym.type : KIND[k].t, color); const top = new THREE.Mesh(topGeo, new THREE.MeshLambertMaterial({map:tex, emissiveMap:tex, emissive:'#ffffff', emissiveIntensity:0}));
-    top.rotation.set(-Math.PI/2, 0, 0); top.position.copy(POS[i]).setY(y + .004); top.receiveShadow = true; root.add(top);
+    top.rotation.set(-Math.PI/2, 0, BOARD.dw && BOARD.dw.flip.has(i) ? Math.PI : 0); top.position.copy(POS[i]).setY(y + .004); top.receiveShadow = true; root.add(top);
     tiles.push({base, top, y});
   }
   const ring = new THREE.Mesh(new THREE.TorusGeometry(.9, .07, 10, 48), toon('#ffcb05')); ring.rotation.x = -Math.PI/2; ring.position.copy(POS[BOARD.start]).setY(TILE_Y + .02); root.add(ring);

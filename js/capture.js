@@ -23,8 +23,8 @@ const STAR = {common:'★', rare:'★★', legend:'★★★'};
 const LEAF_GEO = (() => { const sh = new THREE.Shape(); sh.moveTo(0, -.12); sh.quadraticCurveTo(.09, 0, 0, .12); sh.quadraticCurveTo(-.09, 0, 0, -.12); return new THREE.ShapeGeometry(sh); })();
 const LEAF_MAT = new THREE.MeshLambertMaterial({color:'#5cb85c', emissive:'#1b5e20', side:THREE.DoubleSide});
 
-function roll(st, node){
-  const pool = (st.night && NIGHT_POOLS.length ? NIGHT_POOLS : POOLS)[st.ev && st.ev.rain && rnd() < .45 ? 1 : zoneOf(node)], legendRate = st.turn >= (st.turns || MAXTURN) - 2 ? .15 : .05, r = rnd();
+function roll(st, node, G = {}){
+  const pool = (G.poolAt && G.poolAt(node)) || (st.night && NIGHT_POOLS.length ? NIGHT_POOLS : POOLS)[st.ev && st.ev.rain && rnd() < .45 ? 1 : zoneOf(node)], legendRate = st.turn >= (st.turns || MAXTURN) - 2 ? .15 : .05, r = rnd();
   if (r < legendRate) return {id:rpick(LEGENDS), r:'legend'};
   if (st.wx && st.wx.nodes.includes(node) && WEATHER_POOLS[st.wx.type].length && rnd() < .5) return {id:rpick(WEATHER_POOLS[st.wx.type]), r:rnd() < .25 ? 'rare' : 'common'};
   if (r < legendRate + pool.rareRate) return {id:rpick(pool.rare), r:'rare'};
@@ -38,8 +38,8 @@ function setHp(W){
 
 export async function runCapture(G, pl){
   const st = G.state, node = pl.node, forced = G.forceWild;
-  const enc = forced ? {...forced} : roll(st, node); G.forceWild = null;
-  const rule = RULE[enc.r], info = MON[enc.id], wh = rule.h*(SIZE_FIX[enc.id] || 1);
+  const enc = forced ? {...forced} : roll(st, node, G); G.forceWild = null;
+  const rule = RULE[enc.easy ? 'rare' : enc.r], info = MON[enc.id], wh = rule.h*(SIZE_FIX[enc.id] || 1);
   const W = {hp:WILD_HP[enc.r], max:WILD_HP[enc.r], calm:false};
   const A = getWild(zoneOf(node)), acam = new ArenaCam(A.cam, A.fx), fx = A.fx, sc = A.sc;
   const line = LINES[pl.i], ph = STAGE_H[pl.stage]*1.05;
@@ -52,7 +52,7 @@ export async function runCapture(G, pl){
   const resize = () => acam.resize(); resize(); addEventListener('resize', resize);
   G.inMini = true; G.miniRender = (dt, time) => { for (const a of live) a.update(dt); acam.update(dt); arenaRender(A, dt, time); };
   document.body.classList.add('inBattle'); $('battle').classList.add('on'); hideCmd(); $('btFoeBalls').innerHTML = '';
-  $('btTitle').textContent = `${ZONES[zoneOf(node)].name}의 풀숲`; $('btTitle').style.color = '#2b7a2b';
+  $('btTitle').textContent = `${(G.zoneNameAt && G.zoneNameAt(node)) || ZONES[zoneOf(node)].name}의 풀숲`; $('btTitle').style.color = '#2b7a2b';
   $('btFoeName').textContent = '???'; $('btFoeTypes').innerHTML = ''; $('btFoeFill').style.width = '100%'; $('btFoeHp').textContent = '';
   $('btMeName').textContent = `${pl.name}의 ${line.stages[pl.stage].n}`; $('btMeTypes').innerHTML = `<em style="background:${TYPE_COLOR[line.moves[pl.stage].t]}">${line.moves[pl.stage].t}</em>`; $('btParty').innerHTML = '';
   document.querySelector('.btPlate.me').classList.add('noHp');
@@ -294,7 +294,7 @@ function throwPhase(c, tp, isOwner){
       popAt(fx.cam, FOE.clone().setY(wh + .5), q === 'great' ? '굉장해요!' : q === 'good' ? '좋아요!' : '아쉬워요…', q === 'miss' ? 'weak' : q === 'great' ? 'big' : '');
       await wait(350); live = false; c.A.upd.splice(c.A.upd.indexOf(draw), 1); cv.style.display = 'none';
       const bonus = (ball === 'hyperball' ? .3 : ball === 'superball' ? .15 : 0) + (W.calm ? .1 : 0);
-      const p = q === 'miss' ? .04 + bonus*.3 : Math.min(.97, BASE_P[enc.r] + weak*.45 + (q === 'great' ? .28 : .14) + grass*.05 + bonus);
+      const p = q === 'miss' ? .04 + bonus*.3 : Math.min(.97, BASE_P[enc.easy ? 'rare' : enc.r] + weak*.45 + (q === 'great' ? .28 : .14) + grass*.05 + bonus);
       resolve(await throwBall(c, tp, p, isOwner, ball));
     });
   });

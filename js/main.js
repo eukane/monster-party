@@ -37,7 +37,7 @@ const bfx = new VFX(scene, cam);
 /* ---------- 상태 ---------- */
 export const G = {state:null, actors:[], camFocus:null, overview:false, wait, $, say:null, banner:null, drawPlayers:null, tick:[], decide, barrier, rnd, rint, rpick, Net, cpuWait};
 const S = () => G.state;
-window.__G = G; window.__V = THREE.Vector3;
+window.__G = G; window.__V = THREE.Vector3; window.__scene = scene;
 G.who = seat => seat === 'host' ? '방장' : S().players[seat].name;
 G.mine = seat => seat === 'host' ? Net.isHostSide() : Net.isLocal(seat);
 
@@ -121,6 +121,7 @@ const faceCam = a => { const d = cam.position.clone().sub(a.wrap.position); a.wr
 G.faceCam = faceCam;
 function settle(node){ S().players.forEach((q, i) => { if (q.node === node && G.actors[i]) G.actors[i].wrap.position.copy(standPos(q)); }); }
 function placeAll(){ S().players.forEach((pl, i) => { G.actors[i].wrap.position.copy(standPos(pl)); faceCam(G.actors[i]); }); }
+G.placeAll = () => placeAll();
 
 /* ---------- 주사위 블록 ---------- */
 function faceTex(n){
@@ -441,7 +442,7 @@ const SIZE_FIX_L = {mew:.8, celebi:.8};
 G.tick.push((dt, time) => { if (legendA) legendA.update(dt); if (legendFx){ legendFx.rotation.y += dt*.8; legendFx.children[1].scale.setScalar(1 + Math.sin(time*3)*.08);
   if (Math.random() < .4) bfx.emit({at:legendFx.position.clone().add(new THREE.Vector3((Math.random() - .5)*1.6, .3, (Math.random() - .5)*1.6)), v:new THREE.Vector3(0, 1.4, 0), n:1, life:1.4, c0:'#ffffff', c1:'#' + legendFx.userData.col.getHexString(), s0:.12, s1:.03, glow:true}); } });
 const legendName = id => (MON[id] || {n:id}).n;
-const legendCand = () => { const st = S(); return POS.map((_, i) => i).filter(i => i !== BOARD.start && !GYM[i] && i !== st.activeGym && NEXT(i).length < 2 && !(st.legend && st.legend.node === i)); };
+const legendCand = () => { const st = S(); return POS.map((_, i) => i).filter(i => !(BOARD.dw && i >= BOARD.dw.first) && i !== BOARD.start && !GYM[i] && i !== st.activeGym && NEXT(i).length < 2 && !(st.legend && st.legend.node === i)); };
 const focusOn = p => ({at:p.clone().setY(1.2), pos:p.clone().add(new THREE.Vector3(0, 9.5, 6.5))});
 async function legendDescend(n){
   const L = S().legend; await drawLegend(); const p = legendSpot(n), y0 = p.y;
@@ -482,7 +483,9 @@ async function legendEncounter(pl){
   const st = S(), L = st.legend, a = G.actors[pl.i];
   say(`${pl.name}: 전설의 포켓몬 ${legendName(L.id)}에게 도전!`); Sound.play('appear'); await wait(1200);
   if (legendA) legendA.wrap.visible = false; if (legendFx) legendFx.visible = false;
-  G.forceWild = {id:L.id, r:'legend'};
+  // 백금옥을 가졌으면 포획이 쉬워지고, 기라티나라면 오리진폼으로 나온다
+  G.forceWild = {id:pl.orb && L.id === 'giratina' ? 'giratina_origin' : L.id, r:'legend', easy:!!pl.orb};
+  if (pl.orb){ pl.orb = false; say(`${pl.name}: 백금옥이 빛나요! 이번 포획은 훨씬 쉬워요.`); Sound.play('sparkle'); await wait(1100); }
   const caught = await runCapture(G, pl);
   if (caught){ st.legend = null; clearLegendModel(); await banner(`${pl.name}이(가) ${legendName(L.id)}을(를) 잡았다!`, '#d4a000', 1800); }
   else { if (legendA) legendA.wrap.visible = true; if (legendFx) legendFx.visible = true; await legendMove(`${legendName(L.id)}은(는) 도망쳐서 다른 칸으로 갔다!`); }
@@ -591,7 +594,7 @@ async function move(pl, steps){
   while (steps > 0){
     const opts = NEXT(pl.node); let nx = opts[0];
     if (opts.length > 1){ a.play('idle'); say(`어느 길로 갈까요? 남은 칸 ${steps}`); st.moving = false; nx = await askBranch(pl, opts); st.moving = true; a.play('walk'); }
-    await tween(a, POS[nx].clone().setY(TILE_Y), STEP_MS);
+    if (!(await Ev.warpStep(pl, pl.node, nx))) await tween(a, POS[nx].clone().setY(TILE_Y), STEP_MS);   // 깨어진 세계 출구는 순간이동
     const prev = pl.node; pl.node = nx; steps--; pl.stats.steps++; setCounter(a, steps);
     Sound.play(steps % 2 ? 'step1' : 'step2', {vol:.45, rate:.95 + Math.random()*.1});
     if (left.length){ settle(prev); left.length = 0; }
@@ -623,7 +626,7 @@ async function meet(pl){
   await wait(1500); await G.flushEvolve();
 }
 async function land(pl){
-  const st = S(), a = G.actors[pl.i], k = KINDS[pl.node], head = a.wrap.position.clone().setY(TILE_Y + 1.9);
+  const st = S(), a = G.actors[pl.i], k = Ev.kindAt(pl.node, KINDS[pl.node]), head = a.wrap.position.clone().setY(TILE_Y + 1.9);   // 깨어진 세계의 뒤집힌 칸은 파랑↔빨강
   settle(pl.node); faceCam(a);
   await meet(pl);
   let dur = .8;

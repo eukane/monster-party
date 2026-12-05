@@ -1,10 +1,12 @@
 // 지방(맵) 데이터. 방장이 고른 지방을 판 시작 때 모든 기기에 똑같이 적용한다.
 // 이름·타입은 공식 한국어 표기 확인본 (관장·도시: 한국어 위키백과 관동지방 문서 등, 포켓몬: 한국어 도감 목록)
-import {GYM, GYM_NODES, GYM_TEAM, POOLS, NIGHT_POOLS, EVENT_MONS, WEATHER_POOLS, LEGENDS, MON, ZONES, TYPE_COLOR, effectiveness} from './data.js';
+import {POS, KINDS, NEXTS, ZONE_OF, OUT, BOARD, GYM, GYM_NODES, GYM_TEAM, POOLS, NIGHT_POOLS, EVENT_MONS, WEATHER_POOLS, LEGENDS, MON, ZONES, TYPE_COLOR, effectiveness} from './data.js';
 import {buildGraph} from './board.js';
+import {appendDW} from './distortion.js';
 import KANTO from './boards/kanto.js';
 import JOHTO from './boards/johto.js';
 import HOENN from './boards/hoenn.js';
+import SINNOH from './boards/sinnoh.js';
 
 const ALL_TYPES = Object.keys(TYPE_COLOR);
 const weakOf = t => ALL_TYPES.filter(a => effectiveness(a, [t]) >= 2);
@@ -132,6 +134,47 @@ export const REGIONS = {
     weatherPools:{sun:['numel','slugma','torkoal','cacnea','trapinch'], rain:['lotad','wingull','corphish','surskit','marill']},
     legends:['groudon','kyogre','rayquaza','regirock','regice','registeel','latias','latios','jirachi'],
     events:{top:['groudon','kyogre','rayquaza'], sub:['regirock','regice','registeel','latias','latios'], myth:['jirachi']}
+  }  ,
+  sinnoh:{name:'신오지방', sub:'4세대 · 관장 8명 · 깨어진 세계', board:SINNOH,
+    zones:['떡잎·영원 들판','신오 바닷가','축복·연고 도시','천관산 바위길','선단 눈길'],
+    // 이름·타입: PokeAPI 한국어 표기 확인본
+    mons:{
+      starly:{n:'찌르꼬',t:['노말','비행']}, bidoof:{n:'비버니',t:['노말']}, kricketot:{n:'귀뚤뚜기',t:['벌레']}, shinx:{n:'꼬링크',t:['전기']}, budew:{n:'꼬몽울',t:['풀','독']},
+      pachirisu:{n:'파치리스',t:['전기']}, buneary:{n:'이어롤',t:['노말']}, riolu:{n:'리오르',t:['격투']}, shellos_west:{n:'깝질무',t:['물']}, buizel:{n:'브이젤',t:['물']},
+      finneon:{n:'형광어',t:['물']}, mantyke:{n:'타만타',t:['물','비행']}, lumineon:{n:'네오라이트',t:['물']}, floatzel:{n:'플로젤',t:['물']}, bronzor:{n:'동미러',t:['강철','에스퍼']},
+      hippopotas:{n:'히포포타스',t:['땅']}, cranidos:{n:'두개도스',t:['바위']}, shieldon:{n:'방패톱스',t:['바위','강철']}, gible:{n:'딥상어동',t:['드래곤','땅']}, combee:{n:'세꿀버리',t:['벌레','비행']},
+      cherubi:{n:'체리버',t:['풀']}, burmy_plant:{n:'도롱충이',t:['벌레']}, croagunk:{n:'삐딱구리',t:['독','격투']}, carnivine:{n:'무스틈니',t:['풀']}, drifloon:{n:'흔들풍손',t:['고스트','비행']},
+      snover:{n:'눈쓰개',t:['풀','얼음']}, froslass:{n:'눈여아',t:['얼음','고스트']}, weavile:{n:'포푸니라',t:['악','얼음']}, turtwig:{n:'모부기',t:['풀']}, roserade:{n:'로즈레이드',t:['풀','독']},
+      lucario:{n:'루카리오',t:['격투','강철']}, drifblim:{n:'둥실라이드',t:['고스트','비행']}, mismagius:{n:'무우마직',t:['고스트']}, bastiodon:{n:'바리톱스',t:['바위','강철']}, abomasnow:{n:'눈설왕',t:['풀','얼음']},
+      luxray:{n:'렌트라',t:['전기']}, spiritomb:{n:'화강돌',t:['고스트','악']}, rotom:{n:'로토무',t:['전기','고스트']}, chatot:{n:'페라페',t:['노말','비행']}, glameow:{n:'나옹마',t:['노말']},
+      stunky:{n:'스컹뿡',t:['독','악']}, machoke:{n:'근육몬',t:['격투']}, quagsire:{n:'누오',t:['물','땅']}, snorunt:{n:'눈꼬마',t:['얼음']}, zubat:{n:'주뱃',t:['독','비행']},
+      geodude:{n:'꼬마돌',t:['바위','땅']}, onix:{n:'롱스톤',t:['바위','땅']}, meditite:{n:'요가랑',t:['격투','에스퍼']}, gyarados:{n:'갸라도스',t:['물','비행']}, haunter:{n:'고우스트',t:['고스트','독']},
+      gengar:{n:'팬텀',t:['고스트','독']}, steelix:{n:'강철톤',t:['강철','땅']}, sneasel:{n:'포푸니',t:['악','얼음']}, raichu:{n:'라이츄',t:['전기']}, psyduck:{n:'고라파덕',t:['물']},
+      magikarp:{n:'잉어킹',t:['물']}, swinub:{n:'꾸꾸리',t:['얼음','땅']}, misdreavus:{n:'무우마',t:['고스트']},
+      dialga:{n:'디아루가',t:['강철','드래곤']}, palkia:{n:'펄기아',t:['물','드래곤']}, giratina:{n:'기라티나',t:['고스트','드래곤']}, giratina_origin:{n:'기라티나',t:['고스트','드래곤']},
+      uxie:{n:'유크시',t:['에스퍼']}, mesprit:{n:'엠라이트',t:['에스퍼']}, azelf:{n:'아그놈',t:['에스퍼']}, heatran:{n:'히드런',t:['불꽃','강철']}, regigigas:{n:'레지기가스',t:['노말']},
+      cresselia:{n:'크레세리아',t:['에스퍼']}, darkrai:{n:'다크라이',t:['악']}, shaymin:{n:'쉐이미',t:['풀']}
+    },
+    // 관장·도시·배지: 포켓몬 위키 '신오리그'(다이아몬드·펄) 표와 나무위키 '체육관 배지' 확인본. 멜리사 팀은 플라티나 기준
+    gyms:{
+      ORE:{town:'무쇠시티', leader:'강석', skin:'roark', type:'바위', badge:'콜배지', ace:'cranidos', lead:['geodude','onix']},
+      ETE:{town:'영원시티', leader:'유채', skin:'gardenia', type:'풀', badge:'포리스트배지', ace:'roserade', lead:['cherubi','turtwig']},
+      VEI:{town:'장막시티', leader:'자두', skin:'maylene', type:'격투', badge:'코블배지', ace:'lucario', lead:['meditite','machoke']},
+      PAS:{town:'들판시티', leader:'맥실러', skin:'crasherwake', type:'물', badge:'펜배지', ace:'floatzel', lead:['gyarados','quagsire']},
+      HEA:{town:'연고시티', leader:'멜리사', skin:'fantina', type:'고스트', badge:'레릭배지', ace:'mismagius', lead:['drifblim','gengar']},
+      CAN:{town:'운하시티', leader:'동관', skin:'byron', type:'강철', badge:'마인배지', ace:'bastiodon', lead:['bronzor','steelix']},
+      SNO:{town:'선단시티', leader:'무청', skin:'candice', type:'얼음', badge:'글레이셔배지', ace:'abomasnow', lead:['snover','sneasel']},
+      SUN:{town:'물가시티', leader:'전진', skin:'volkner', type:'전기', badge:'비컨배지', ace:'luxray', lead:['raichu']}
+    },
+    pools:[
+      {common:['starly','bidoof','kricketot','shinx','budew','combee','cherubi','burmy_plant'], rare:['buneary','pachirisu','riolu'], rareRate:.22},
+      {common:['shellos_west','buizel','finneon','psyduck','magikarp','mantyke'], rare:['lumineon','gyarados'], rareRate:.22},
+      {common:['glameow','stunky','chatot','drifloon','pachirisu'], rare:['rotom','misdreavus'], rareRate:.25},
+      {common:['geodude','zubat','bronzor','hippopotas','machoke'], rare:['gible','cranidos','shieldon','riolu'], rareRate:.25},
+      {common:['snover','sneasel','swinub','snorunt'], rare:['froslass','weavile'], rareRate:.3}
+    ],
+    legends:['dialga','palkia','giratina','uxie','mesprit','azelf','heatran','regigigas','cresselia','darkrai','shaymin'],
+    events:{top:['dialga','palkia','giratina'], sub:['uxie','mesprit','azelf','heatran','regigigas','cresselia'], myth:['darkrai','shaymin']}
   }
 };
 
@@ -140,7 +183,9 @@ let current = null;
 export const currentRegion = () => current;
 export function applyRegion(key){
   const R = REGIONS[key] || REGIONS.kanto; current = REGIONS[key] ? key : 'kanto';
+  BOARD.dw = null;
   const B = buildGraph(R.board);
+  if (R.board.distortion) appendDW(B, POS, KINDS, NEXTS, ZONE_OF, OUT);   // 깨어진 세계 칸
   Object.assign(MON, R.mons);
   for (const k of Object.keys(GYM)) delete GYM[k]; for (const k of Object.keys(GYM_TEAM)) delete GYM_TEAM[k];
   GYM_NODES.length = 0;

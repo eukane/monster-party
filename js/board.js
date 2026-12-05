@@ -64,4 +64,4 @@ export function buildGraph(def){
 // 길 위 한 칸 → 그 칸을 지나가는 길(첫 번째)
 export const edgeOfNode = i => BOARD.edges.find(e => e.ids.includes(i) && e.ids.indexOf(i) < e.ids.length - 1) || BOARD.edges.find(e => e.ids.includes(i));
 // 갈림목에서 n쪽으로 가는 길
-export const edgeFrom = (at, n) => BOARD.edges.find(e => e.a === at && e.first === n);
+export const edgeFrom = (at, n) => BOARD.edges.find(e => e.a === at && e.first === n) || (BOARD.dw && BOARD.dw.edges.find(e => e.a === at && e.first === n));
