@@ -98,7 +98,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .legend em{width:13px;height:13px;border-radius:50%;flex:none;margin-top:2px;background:var(--k)}
 .modal{position:fixed;inset:0;display:none;place-items:center;background:rgba(10,20,40,.42);z-index:7;padding:16px}
 .modal.on{display:grid}
-.card{background:linear-gradient(180deg,#ffffff,#eef2fa);color:#1b1f2e;border:3px solid #1b1f2e;border-radius:22px;padding:20px 20px 18px;max-width:380px;width:100%;text-align:center;box-shadow:0 7px 0 #1b1f2e,0 16px 40px rgba(0,0,0,.3);animation:pop .3s cubic-bezier(.3,1.5,.5,1)}
+.card{color-scheme:light;background:linear-gradient(180deg,#ffffff,#eef2fa);color:#1b1f2e;border:3px solid #1b1f2e;border-radius:22px;padding:20px 20px 18px;max-width:380px;width:100%;text-align:center;box-shadow:0 7px 0 #1b1f2e,0 16px 40px rgba(0,0,0,.3);animation:pop .3s cubic-bezier(.3,1.5,.5,1)}
 @keyframes pop{from{transform:scale(.85);opacity:0}}
 .card h2{font:26px/1.15 Jua,sans-serif;margin:0 0 8px}
 .card p{margin:0 0 14px}
@@ -200,6 +200,7 @@ body.inBattle #hudTop,body.inBattle .legend,body.inBattle #ctrl{display:none!imp
 .items li{border:2px solid #d8dde9}.items li small{display:block;font-size:13px;color:var(--sub);line-height:1.35}
 .items li.empty{display:block;color:var(--sub)}.items .later{font-size:12px;color:var(--sub);white-space:nowrap}
 .btn.sm{min-height:44px;padding:6px 14px;font-size:15px;flex:none}
+.btn.price{color:#1b1f2e;background:#fff;border:2px solid #1b1f2e;white-space:nowrap;display:flex;align-items:center;gap:2px}.btn.price:disabled{opacity:1;background:#e3e6ee;color:#8a90a2;border-color:#b8bdca}.btn.price small{display:block;font-size:11px}.btn.price i.coin{width:15px;height:15px;margin-right:4px;background:radial-gradient(circle at 35% 35%,#fff6b0,#f5b800 60%,#c78a00);box-shadow:0 0 0 1px #9a6a00}.btn.price:disabled i.coin{filter:grayscale(1);opacity:.6}.items li small.nb{display:inline;font-size:11px;color:inherit}
 .it{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--k);margin-right:5px;box-shadow:0 0 0 2px #fff,0 0 0 3px rgba(0,0,0,.2);vertical-align:-1px}
 #ballPick{position:fixed;left:50%;bottom:calc(168px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;display:flex;gap:6px}
 .bp{min-height:44px;padding:6px 12px;border-radius:12px;border:3px solid var(--k);background:var(--panel);font:15px Jua,sans-serif;color:var(--ink);box-shadow:0 3px 0 rgba(0,0,0,.15)}

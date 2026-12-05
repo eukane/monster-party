@@ -267,7 +267,7 @@ function shopUI(pl){
     const draw = () => {
       $('shopCoins').textContent = `${pl.name} ${pl.mon} · 코인 ${coins} · 가방 ${bag.length}/${BAG_MAX}`;
       $('shopList').innerHTML = Object.entries(ITEMS).map(([id, it]) => { const no = coins < it.p || bag.length >= BAG_MAX;
-        return `<li><div><b>${itemChip(id)}</b><small>${it.d} · ${it.when}</small></div><button class="btn sm" data-id="${id}"${no ? ' disabled' : ''}>코인 ${it.p}</button></li>`; }).join('');
+        return `<li><div><b>${itemChip(id)}</b><small>${it.d} · ${it.when}</small></div><button class="btn sm price" data-id="${id}"${no ? ' disabled' : ''}><i class="coin"></i>${it.p}${no ? `<small class="nb">&nbsp;${bag.length >= BAG_MAX ? '가방 꽉 참' : '부족'}</small>` : ''}</button></li>`; }).join('');
       $('shopList').querySelectorAll('button').forEach(b => b.onclick = () => { const it = ITEMS[b.dataset.id]; coins -= it.p; bag.push(b.dataset.id); bought.push(b.dataset.id); Sound.play('coin'); Sound.play('coins', {delay:.1, vol:.6}); draw(); });
     };
     draw(); $('shopClose').hidden = false; $('shop').classList.add('on');
